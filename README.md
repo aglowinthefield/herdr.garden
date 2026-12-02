@@ -6,6 +6,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Tab names](#tab-names): names tabs after what runs in them.
 - [Blocked badge](#blocked-badge): shows how many agents are blocked on the Dock icon.
 - [Tab plus](#tab-plus): puts the new-tab button next to the last tab.
+- [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
 
 ```sh
 git clone https://github.com/aglowinthefield/herdr.garden
@@ -125,6 +126,29 @@ Moves the **+** button from the far edge of the tab bar to just after the last t
 In your personal layout, change the tabs block's `content.mod` from `tabs` to `tab-plus`. If you're using the shipped Herdr layout, [clone it first](#tab-names). Set it back to `tabs` to undo the change.
 
 The installer builds a separate copy from the tab bar in your installed Herdr app. Run it again after a Herdr update. If the patch no longer fits, it leaves your last installed copy in place.
+
+## Petdex pet
+
+A [Petdex](https://petdex.dev) pet that runs while the selected tab works, waits when it needs you, jumps when it's done, and idles otherwise.
+
+<img src="previews/petdex-pet.png" width="170" alt="Example pet in the Herdr sidebar: working on the left and blocked on the right">
+
+Install a pet from Petdex first, then give the installer the folder containing its `pet.json`. The importer needs Python 3 and ImageMagick 7.
+
+```sh
+npx petdex install boba
+./install.sh petdex-pet ~/.petdex/pets/boba
+```
+
+Pets in `~/.codex/pets/` work too. The importer reads the standard 1536×1872 and 1536×2288 PNG or WebP sheets and saves the frames locally. Run it again with another folder to change pets.
+
+In a [personal layout](#tab-names), add this block to the sidebar's `children`, just before `sidebar-footer`:
+
+```json
+{ "id": "petdex-pet", "type": "block", "content": { "mod": "petdex-pet" }, "size": { "px": 56 } }
+```
+
+For still poses, add `"props": { "animate": false }` inside `content`. Remove the block to hide the pet.
 
 ## License
 

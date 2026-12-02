@@ -4,12 +4,13 @@
 #   ./install.sh themes nord dracula install some
 #   ./install.sh tab-names          install a mod from mods/
 #   ./install.sh tab-plus           customize the installed Herdr tab bar
+#   ./install.sh petdex-pet <folder> import a local Petdex pet
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 
-usage() { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 [ $# -ge 1 ] || usage 1
 module=$1; shift
@@ -50,6 +51,10 @@ case $module in
       mv "$stage" "$dest"
     fi
     echo "installed tab-plus"
+    ;;
+  petdex-pet)
+    [ $# -eq 1 ] || usage 1
+    python3 "$here/mods/petdex-pet/import.py" "$1" "$home/mods/petdex-pet"
     ;;
   -h|--help) usage ;;
   *)
