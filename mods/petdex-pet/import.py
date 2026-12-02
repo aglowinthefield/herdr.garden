@@ -11,6 +11,8 @@ import uuid
 
 # Row and frame count.
 # https://github.com/crafter-station/petdex/blob/main/src/lib/pet-states.ts
+PADDING = 2
+FRAME = (192, 208)
 POSES = {
     "idle": (0, 6),
     "working": (7, 6),
@@ -106,15 +108,24 @@ def install(folder, dest):
         assets.mkdir()
         # One texture for every pose: changing the viewport does not ask
         # GPUI to decode another image between frames.
-        clips = {}
-        rows = []
-        for state, (row, frames) in POSES.items():
-            clips[state] = [len(clips), frames]
-            rows.extend(("(", source, "-crop", f"1152x208+0+{row * 208}", "+repage", ")"))
-        magick(*LIMITS, *rows, "-append", "-strip", str(assets / "sprite.png"))
+        # Transparent gutters keep GPU sampling from reaching the next frame.
+        clips = {state: [PADDING + index * (FRAME[1] + 2 * PADDING), frames]
+                 for index, (state, (_row, frames)) in enumerate(POSES.items())}
+        for row, (state, (source_row, _frames)) in enumerate(POSES.items()):
+            cells = [f"{assets / f'cell-{row}-{frame}.png'}" for frame in range(6)]
+            for frame, cell in enumerate(cells):
+                magick(*LIMITS, source, "-crop", f"192x208+{frame * 192}+{source_row * 208}",
+                       "+repage", "-bordercolor", "none", "-border", f"{PADDING}x{PADDING}", cell)
+            magick(*LIMITS, *cells, "+append", str(assets / f"row-{row}.png"))
+            for cell in cells:
+                (assets / cell).unlink()
+        magick(*LIMITS, *(assets / f"row-{row}.png" for row in range(len(POSES))),
+               "-append", "-strip", str(assets / "sprite.png"))
+        for row in range(len(POSES)):
+            (assets / f"row-{row}.png").unlink()
 
         (stage / SELECTION).write_text(json.dumps({
-            "folder": str(folder), "version": version, "clips": clips,
+            "folder": str(folder), "version": version, "clips": clips, "padding": PADDING,
         }), encoding="utf-8")
         if MOD != dest.resolve():
             for name in MOD_FILES:

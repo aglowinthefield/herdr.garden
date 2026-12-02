@@ -61,14 +61,23 @@ test("lists installed pets, switches sprite layouts, and keeps the last pet on a
     ]) {
       const [row, count] = chosen.clips[state];
       assert.equal(count, frames);
-      // Both ends of the clip must be present in the same texture.
-      samples.push([0, row * 208, color], [(count - 1) * 192 + 191, row * 208 + 207, color]);
+      const padding = chosen.padding;
+      assert.equal(padding, 2);
+      // Both ends of the clip must be present, with empty gutters around it.
+      for (const frame of [0, count - 1]) {
+        const x = frame * 196;
+        const y = row - padding;
+        samples.push([x + padding, y + padding, color], [x + padding + 191, y + padding + 207, color]);
+        for (const [dx, dy] of [[1, 106], [194, 106], [98, 1], [98, 210]]) {
+          samples.push([x + dx, y + dy, "00000000"]);
+        }
+      }
     }
     const sprite = join(assets, "sprite.png");
     const sample = execFileSync("magick", [sprite, "-format",
       "%wx%h " + samples.map(([x, y]) => `%[hex:p{${x},${y}}]`).join(" "), "info:"], { encoding: "utf8" });
-    assert.deepEqual(sample.split(" ").map((value, i) => i ? value.slice(0, 6) : value),
-      ["1152x832", ...samples.map(([, , color]) => color)]);
+    assert.deepEqual(sample.split(" ").map((value, i) => i ? value.slice(0, value === "00000000" ? 8 : 6) : value),
+      ["1176x848", ...samples.map(([, , color]) => color)]);
   }
 
   const before = selection();
