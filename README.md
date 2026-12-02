@@ -155,7 +155,7 @@ Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter.
 
 ## Topiary
 
-A sidebar list of what [Topiary](https://github.com/aglowinthefield/topiary) is running on every board (runs, agent reviews, PR drafts and PR openings, with the repository, time so far and current tool), then the cards waiting for you. Click a card to open it in the browser. It shows the same items as `topiary running`, which it runs with `--json` every 10 seconds while the window is visible.
+A sidebar list of what [Topiary](https://github.com/aglowinthefield/topiary) is running on every board (runs, agent reviews, PR drafts and PR openings, with the repository, time so far and current tool), then the cards waiting for you. Running cards carry Topiary's grow mark, the hedge that grows, gets clipped and drops its leaves. Click a card to open it in the browser. It shows the same items as `topiary running`, which it runs with `--json` every 10 seconds while the window is visible.
 
 It needs the `topiary` command on your `PATH`, set up to reach your server (`TOPIARY_URL`).
 
@@ -163,11 +163,14 @@ It needs the `topiary` command on your `PATH`, set up to reach your server (`TOP
 ./install.sh topiary
 ```
 
-In a [personal layout](#tab-names), add this block to the sidebar, for example as the last child of `sidebar-lists`:
+In a [personal layout](#tab-names), give it a right sidebar by adding this column to the `root` row, after `work`:
 
 ```json
-{ "id": "topiary", "type": "block", "content": { "mod": "topiary" }, "size": { "weight": 1 }, "min": 90 }
+{ "id": "right-sidebar", "type": "column", "size": { "px": 300 }, "min": 200, "max": 480, "background": "chrome",
+  "children": [{ "id": "topiary", "type": "block", "content": { "mod": "topiary" } }] }
 ```
+
+`scripts/build-grow.mjs` draws the grow mark's GIFs from a port of Topiary's `src/grow.tsx`, in its light and dark colours.
 
 ## License
 

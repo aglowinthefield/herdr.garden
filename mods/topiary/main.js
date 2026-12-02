@@ -1,12 +1,17 @@
 // What Topiary is running on every board, and the cards waiting for you, from `topiary running --json`.
 // The CLI owns the server address (TOPIARY_URL) and the rules for what counts; this mod only draws them.
-import { View, div, svg } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, exec, notify, theme, window } from "herdr";
 import { rows } from "./running.js";
 
 // Each poll starts a node process and reads every card, so poll only as often as a run's tool changes.
 const POLL_MS = 10000;
+
+const light = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 128;
+};
 
 export default class Topiary extends View {
   init(_props, cx) {
@@ -63,7 +68,8 @@ export default class Topiary extends View {
         .child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail)))
       .child(mark);
 
-    const spinner = () => svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
+    // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
+    const grow = () => image(`mods/topiary/grow-${light(t.chrome) ? "light" : "dark"}.gif`).size(16).flex_none();
     const dot = () => div().size(7).mx(3).flex_none().rounded(4).bg(t.blocked);
 
     const fold = div().id("tp-fold").flex_1().flex().justify_end().text_color(t.dim)
@@ -77,7 +83,7 @@ export default class Topiary extends View {
 
     const list = [
       header("Running", running.length, t.working),
-      ...running.map((r) => row(r, spinner())),
+      ...running.map((r) => row(r, grow())),
       header("Needs you", waiting.length, t.blocked, fold),
       ...(this.folded ? [] : waiting.map((r) => row(r, dot()))),
     ];
