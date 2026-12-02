@@ -1,0 +1,97 @@
+// What Topiary is running on every board, and the cards waiting for you, from `topiary running --json`.
+// The CLI owns the server address (TOPIARY_URL) and the rules for what counts; this mod only draws them.
+import { View, div, svg } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { checking, exec, notify, theme, window } from "herdr";
+import { rows } from "./running.js";
+
+// Each poll starts a node process and reads every card, so poll only as often as a run's tool changes.
+const POLL_MS = 10000;
+
+export default class Topiary extends View {
+  init(_props, cx) {
+    this.view = null;
+    this.error = null;
+    this.loading = false;
+    this.folded = localStorage.getItem("folded") === "1";
+    if (checking()) return;
+    this.load(cx);
+    cx.timer.every(POLL_MS, (cx) => { if (window()?.visible !== false) this.load(cx); });
+  }
+
+  load(cx) {
+    if (this.loading) return;
+    this.loading = true;
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec("topiary", ["running", "--json"], { timeout: POLL_MS - 1000 });
+        if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").at(-1) || `topiary exited ${r.code}`);
+        this.view = JSON.parse(r.stdout);
+        this.error = null;
+      } catch (e) {
+        // Keep the last list up: a dropped connection shouldn't blank the sidebar.
+        this.error = String(e?.message ?? e);
+      }
+      this.loading = false;
+      cx.notify();
+    });
+  }
+
+  open(row) {
+    exec("topiary", ["open", row.id, "--board", row.board]).then(
+      (r) => { if (r.code !== 0) throw new Error(r.stderr.trim()); },
+    ).catch((e) => notify({ title: "Couldn't open the card", body: String(e?.message ?? e), level: "error" }));
+  }
+
+  render() {
+    const t = theme();
+    const { running, waiting, queued } = rows(this.view, Date.now());
+
+    const header = (label, count, color, extra) => h_flex()
+      .px(8).pt(10).h(30).flex_none().gap(6).items_center().text_size(11).font_medium()
+      .child(div().text_color(color).child(label))
+      .child(div().text_color(t.dim).child(String(count)))
+      .when(Boolean(extra), (el) => el.child(extra));
+
+    const row = (r, mark) => h_flex()
+      .id(`tp-${r.id}`).px(8).py(4).flex_none().rounded(8).gap(9).items_center()
+      .cursor_pointer().hover((s) => s.bg(t.hover))
+      .tooltip(r.title)
+      .on_click(() => this.open(r))
+      .child(v_flex().flex_1().min_w(0)
+        .child(div().truncate().text_color(t.foreground).child(r.title))
+        .child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail)))
+      .child(mark);
+
+    const spinner = () => svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
+    const dot = () => div().size(7).mx(3).flex_none().rounded(4).bg(t.blocked);
+
+    const fold = div().id("tp-fold").flex_1().flex().justify_end().text_color(t.dim)
+      .cursor_pointer().hover((s) => s.text_color(t.foreground))
+      .on_click((_e, cx) => {
+        this.folded = !this.folded;
+        localStorage.setItem("folded", this.folded ? "1" : "0");
+        cx.notify();
+      })
+      .child(svg(`mods/workspace-chrome/chevron-${this.folded ? "right" : "down"}.svg`).size(11));
+
+    const list = [
+      header("Running", running.length, t.working),
+      ...running.map((r) => row(r, spinner())),
+      header("Needs you", waiting.length, t.blocked, fold),
+      ...(this.folded ? [] : waiting.map((r) => row(r, dot()))),
+    ];
+
+    const status = this.error
+      ? `Can't reach Topiary: ${this.error}`
+      : !this.view ? "Loading…" : queued ? `${queued} queued to start without you` : null;
+
+    return v_flex()
+      .size_full().min_h(0).bg(t.chrome).border_t(1).border_color(t.border).text_size(13)
+      .child(h_flex().px(16).h(41).pt(14).pb(5).flex_none().items_center()
+        .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Topiary")))
+      .child(v_flex().id("tp-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().children(list))
+      .when(Boolean(status), (el) => el.child(div().px(16).py(6).flex_none().truncate().text_size(11)
+        .text_color(this.error ? t.blocked : t.dim).child(status)));
+  }
+}

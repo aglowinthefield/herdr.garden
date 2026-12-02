@@ -7,6 +7,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Blocked badge](#blocked-badge): shows how many agents are blocked on the Dock icon.
 - [Tab plus](#tab-plus): puts the new-tab button next to the last tab.
 - [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
+- [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
 
 ```sh
 git clone https://github.com/aglowinthefield/herdr.garden
@@ -151,6 +152,22 @@ In a [personal layout](#tab-names), add this block to the sidebar's `children`, 
 ```
 
 Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter. The **S**, **M**, **L**, and **XL** anchors jump to 32, 64, 128, and 256 pixels. Turn **Animation** off to change poses only when the tab status changes. Remove the layout block to hide the pet.
+
+## Topiary
+
+A sidebar list of what [Topiary](https://github.com/aglowinthefield/topiary) is running on every board (runs, agent reviews, PR drafts and PR openings, with the repository, time so far and current tool), then the cards waiting for you. Click a card to open it in the browser. It shows the same items as `topiary running`, which it runs with `--json` every 10 seconds while the window is visible.
+
+It needs the `topiary` command on your `PATH`, set up to reach your server (`TOPIARY_URL`).
+
+```sh
+./install.sh topiary
+```
+
+In a [personal layout](#tab-names), add this block to the sidebar, for example as the last child of `sidebar-lists`:
+
+```json
+{ "id": "topiary", "type": "block", "content": { "mod": "topiary" }, "size": { "weight": 1 }, "min": 90 }
+```
 
 ## License
 
