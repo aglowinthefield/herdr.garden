@@ -1,1 +1,5 @@
-{ "place": "none", "title": "Topiary" }
+{
+  "place": "none",
+  "title": "Topiary",
+  "palette": [{ "title": "Toggle Topiary sidebar", "command": "layout.toggle", "args": { "id": "right-sidebar" }, "words": "topiary right sidebar" }]
+}

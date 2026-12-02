@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { elapsed, rows } from "./running.js";
+import { arrivals, elapsed, rows, spaceRepos } from "./running.js";
 
 const now = Date.parse("2026-12-02T21:00:00Z");
 
@@ -25,13 +25,30 @@ test("rows lay out running work and cards waiting for you", () => {
   };
   assert.deepEqual(rows(view, now), {
     running: [
-      { id: "c1", board: "b1", title: "Publish Alice", detail: "Agent review · topiary · 22m · bash" },
-      { id: "c2", board: "b2", title: "Fix login", detail: "Opening PR · silk · starting" },
+      { id: "c1", board: "b1", title: "Publish Alice", here: false, detail: "Agent review · topiary · 22m · bash" },
+      { id: "c2", board: "b2", title: "Fix login", here: false, detail: "Opening PR · silk · starting" },
     ],
     waiting: [
-      { id: "c3", board: "/home/me/code/silk", title: "Leave real words alone", failed: false, detail: "Your turn · silk" },
-      { id: "c4", board: "/home/me/code/silk", title: "Flaky test", failed: true, detail: "Failed · silk · Tests failed" },
+      { id: "c3", board: "/home/me/code/silk", title: "Leave real words alone", here: false, failed: false, detail: "Your turn · silk" },
+      { id: "c4", board: "/home/me/code/silk", title: "Flaky test", here: false, failed: true, detail: "Failed · silk · Tests failed" },
     ],
     queued: 3,
   });
+});
+
+test("cards in the shown space's repository come first, from its folder or a worktree inside it", () => {
+  const card = (id, repo) => ({ id, repo, title: id, status: "review" });
+  const view = { waiting: [card("a", "/srv/code/topiary"), card("b", "/srv/code/silk"), card("c", "/srv/code/silk")] };
+  const order = (space, cwds) => rows(view, now, spaceRepos(space, cwds)).waiting.map((r) => r.id);
+  assert.deepEqual(order({ name: "api" }, ["/Users/me/code/silk/.worktrees/fix", null]), ["b", "c", "a"]);
+  assert.deepEqual(order({ name: "topiary" }, []), ["a", "b", "c"]);
+  assert.deepEqual(order({ name: "notes" }, ["/Users/me/notes"]), ["a", "b", "c"]);
+  assert.deepEqual(order(undefined), ["a", "b", "c"]);
+});
+
+test("arrivals are the cards that weren't waiting last time, and none on the first poll", () => {
+  const waiting = [{ id: "a" }, { id: "b" }];
+  assert.deepEqual(arrivals(null, waiting), []);
+  assert.deepEqual(arrivals(["a"], waiting), [{ id: "b" }]);
+  assert.deepEqual(arrivals(["a", "b", "gone"], waiting), []);
 });

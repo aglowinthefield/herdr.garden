@@ -155,7 +155,7 @@ Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter.
 
 ## Topiary
 
-A sidebar list of what [Topiary](https://github.com/aglowinthefield/topiary) is running on every board (runs, agent reviews, PR drafts and PR openings, with the repository, time so far and current tool), then the cards waiting for you. Running cards carry Topiary's grow mark, the hedge that grows, gets clipped and drops its leaves. Click a card to open it in the browser. It shows the same items as `topiary running`, which it runs with `--json` every 10 seconds while the window is visible.
+A sidebar list of what [Topiary](https://github.com/aglowinthefield/topiary) is running on every board (runs, agent reviews, PR drafts and PR openings, with the repository, time so far and current tool), then the cards waiting for you. Running cards carry Topiary's grow mark, the hedge that grows, gets clipped and drops its leaves. Cards for the repository you're working in (the shown space's name, or a folder its terminals are in) come first. Click a card to open it in the browser. When a card comes to need you, a toast says so; click it to open the card. It shows the same items as `topiary running`, which it runs with `--json` every 10 seconds while the window is visible.
 
 It needs the `topiary` command on your `PATH`, set up to reach your server (`TOPIARY_URL`).
 
@@ -168,6 +168,12 @@ In a [personal layout](#tab-names), give it a right sidebar by adding this colum
 ```json
 { "id": "right-sidebar", "type": "column", "size": { "px": 300 }, "min": 200, "max": 480, "background": "chrome",
   "children": [{ "id": "topiary", "type": "block", "content": { "mod": "topiary" } }] }
+```
+
+To show or hide it, run **Toggle Topiary sidebar** from the command palette, or bind a key in `keys.json`:
+
+```json
+"cmd-alt-b": "layout.toggle:right-sidebar"
 ```
 
 `scripts/build-grow.mjs` draws the grow mark's GIFs from a port of Topiary's `src/grow.tsx`, in its light and dark colours.

@@ -2,11 +2,13 @@
 // The CLI owns the server address (TOPIARY_URL) and the rules for what counts; this mod only draws them.
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { checking, exec, notify, theme, window } from "herdr";
-import { rows } from "./running.js";
+import { checking, exec, nextCommand, notify, panes, spaces, theme, window } from "herdr";
+import { arrivals, rows, spaceRepos } from "./running.js";
 
 // Each poll starts a node process and reads every card, so poll only as often as a run's tool changes.
 const POLL_MS = 10000;
+// More cards than this arriving at once (the first poll after a long sleep) get one toast between them.
+const TOASTS = 3;
 
 const light = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -19,7 +21,15 @@ export default class Topiary extends View {
     this.error = null;
     this.loading = false;
     this.folded = localStorage.getItem("folded") === "1";
+    try { this.known = JSON.parse(localStorage.getItem("waiting") ?? "null"); } catch { this.known = null; }
     if (checking()) return;
+    // A toast's click comes back as "open <board> <card>", or "open" for the board's home page.
+    cx.spawn(async () => {
+      for (;;) {
+        const open = (await nextCommand()).match(/^open(?: (.+) (\S+))?$/);
+        if (open) this.open(open[2] ? { board: open[1], id: open[2] } : null);
+      }
+    });
     this.load(cx);
     cx.timer.every(POLL_MS, (cx) => { if (window()?.visible !== false) this.load(cx); });
   }
@@ -33,6 +43,7 @@ export default class Topiary extends View {
         if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").at(-1) || `topiary exited ${r.code}`);
         this.view = JSON.parse(r.stdout);
         this.error = null;
+        this.announce(rows(this.view, Date.now()).waiting);
       } catch (e) {
         // Keep the last list up: a dropped connection shouldn't blank the sidebar.
         this.error = String(e?.message ?? e);
@@ -42,15 +53,32 @@ export default class Topiary extends View {
     });
   }
 
+  // Toasts each card that has come to need you since the last poll.
+  announce(waiting) {
+    const fresh = arrivals(this.known, waiting);
+    this.known = waiting.map((r) => r.id);
+    localStorage.setItem("waiting", JSON.stringify(this.known));
+    if (fresh.length > TOASTS) {
+      notify({ title: `${fresh.length} Topiary cards need you`, action: { name: "topiary.open" } });
+      return;
+    }
+    for (const r of fresh) {
+      notify({ title: r.title, body: r.detail, action: { name: `topiary.open ${r.board} ${r.id}` } });
+    }
+  }
+
   open(row) {
-    exec("topiary", ["open", row.id, "--board", row.board]).then(
+    exec("topiary", row ? ["open", row.id, "--board", row.board] : ["open"]).then(
       (r) => { if (r.code !== 0) throw new Error(r.stderr.trim()); },
     ).catch((e) => notify({ title: "Couldn't open the card", body: String(e?.message ?? e), level: "error" }));
   }
 
   render() {
     const t = theme();
-    const { running, waiting, queued } = rows(this.view, Date.now());
+    const space = spaces().find((s) => s.active);
+    const tab = space?.tabs.find((tab) => tab.active)?.id;
+    const here = spaceRepos(space, panes().filter((p) => p.tab === tab).map((p) => p.cwd));
+    const { running, waiting, queued } = rows(this.view, Date.now(), here);
 
     const header = (label, count, color, extra) => h_flex()
       .px(8).pt(10).h(30).flex_none().gap(6).items_center().text_size(11).font_medium()
