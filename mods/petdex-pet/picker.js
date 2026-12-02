@@ -1,6 +1,27 @@
 import { div } from "gpui-kit";
-import { h_flex, v_flex, Input, InputState, ScrollHandle } from "gpui-base";
-import { appHome, closeOverlay, exec, theme } from "herdr";
+import { Button, h_flex, v_flex, Input, InputState, ScrollHandle } from "gpui-base";
+import { appHome, closeOverlay, exec, layout, run, setShared, shared, theme } from "herdr";
+
+const sizes = [["Small", 40], ["Medium", 56], ["Large", 96]];
+
+function sidebarPet(node) {
+  if (node?.type === "column") {
+    const pet = node.children?.find((child) => child.content?.mod === "petdex-pet");
+    if (pet) return pet;
+  }
+  for (const child of node?.children ?? []) {
+    const pet = sidebarPet(child);
+    if (pet) return pet;
+  }
+  return null;
+}
+
+function choice(t, label, selected, activate) {
+  return Button.new(label).selected(selected).h(28).px(8).rounded(6)
+    .cursor_pointer().hover((el) => el.bg(t.hover))
+    .when(selected, (el) => el.bg(t.hover).font_semibold())
+    .on_click(activate).child(label);
+}
 
 async function petCommand(arg) {
   const mod = `${appHome()}/mods/petdex-pet`;
@@ -63,8 +84,18 @@ export class PetPicker {
     });
   }
 
+  resize(px) {
+    const tree = layout();
+    const pet = sidebarPet(tree);
+    if (!pet || pet.size?.px === px) return;
+    pet.size = { px };
+    run("layout.set", { layout: tree });
+  }
+
   render() {
     const t = theme();
+    const pet = sidebarPet(layout());
+    const animated = shared("petdex-pet.animate") ?? (pet?.content.props?.animate !== false);
     const view = this.view;
     const pets = this.results();
     const message = view.error ?? (view.phase === "loading" ? "Loading pets…" :
@@ -83,6 +114,12 @@ export class PetPicker {
       .child(div().font_semibold().text_size(15).child("Choose pet"))
       .child(div().h(34).flex_none().px(8).rounded(6).border_1().border_color(t.border).bg(t.background)
         .child(Input.new(this.input).size_full()))
+      .when(Boolean(pet), (el) => el.child(h_flex().gap(4).items_center()
+        .child(div().w(68).child("Size"))
+        .children(sizes.map(([label, px]) => choice(t, label, pet.size?.px === px, () => this.resize(px))))))
+      .child(h_flex().gap(4).items_center().child(div().w(68).child("Animation"))
+        .child(choice(t, "On", animated, () => setShared("petdex-pet.animate", true)))
+        .child(choice(t, "Off", !animated, () => setShared("petdex-pet.animate", false))))
       .when(Boolean(message), (el) => el.child(div().child(message)))
       .child(v_flex().id("pet-options").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll)
         .children(pets.map((pet, index) => h_flex().id(pet.folder).h(32).flex_none().px(8).gap(8).items_center()

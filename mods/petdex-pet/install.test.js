@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -54,24 +54,29 @@ test("lists installed pets, switches sprite layouts, and keeps the last pet on a
     const assets = join(dest, chosen.version);
     if (previous) assert.equal(existsSync(previous), false);
     previous = assets;
+    const samples = [];
     for (const [state, color, frames] of [
       ["idle", "FF0000", 6], ["working", "0000FF", 6],
       ["blocked", "00FF00", 6], ["done", "FFFF00", 5],
     ]) {
-      const files = readdirSync(assets).filter((name) => name.startsWith(`${state}-`));
-      assert.equal(files.length, frames);
-      const frame = join(assets, `${state}-0.png`);
-      const sample = execFileSync("magick", [frame, "-format", "%wx%h:%[hex:p{0,0}]", "info:"], { encoding: "utf8" });
-      assert.equal(sample.slice(0, 13), `96x104:${color}`);
+      const [row, count] = chosen.clips[state];
+      assert.equal(count, frames);
+      // Both ends of the clip must be present in the same texture.
+      samples.push([0, row * 208, color], [(count - 1) * 192 + 191, row * 208 + 207, color]);
     }
+    const sprite = join(assets, "sprite.png");
+    const sample = execFileSync("magick", [sprite, "-format",
+      "%wx%h " + samples.map(([x, y]) => `%[hex:p{${x},${y}}]`).join(" "), "info:"], { encoding: "utf8" });
+    assert.deepEqual(sample.split(" ").map((value, i) => i ? value.slice(0, 6) : value),
+      ["1152x832", ...samples.map(([, , color]) => color)]);
   }
 
   const before = selection();
-  const prior = readFileSync(join(previous, "idle-0.png"));
+  const prior = readFileSync(join(previous, "sprite.png"));
   execFileSync("magick", ["-size", "16x16", "xc:red", join(next, "atlas.png")]);
   const bad = command(next);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /Petdex spritesheet/);
   assert.deepEqual(selection(), before);
-  assert.deepEqual(readFileSync(join(previous, "idle-0.png")), prior);
+  assert.deepEqual(readFileSync(join(previous, "sprite.png")), prior);
 });

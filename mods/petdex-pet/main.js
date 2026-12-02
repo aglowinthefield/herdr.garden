@@ -1,5 +1,5 @@
 import { View, div, image } from "gpui-kit";
-import { appHome, checking, props, readTextFile, run, spaces, watchFolder, window } from "herdr";
+import { appHome, checking, props, readTextFile, run, settings, shared, spaces, watchFolder, window } from "herdr";
 import { PetPicker } from "./picker.js";
 
 const labels = { idle: "Idle", working: "Working", blocked: "Waiting for you", done: "Done" };
@@ -19,9 +19,9 @@ export default class PetdexPet extends View {
       for (;;) {
         const watch = watchFolder(dir);
         try {
-          const next = JSON.parse(await readTextFile(`${dir}/selected.json`) ?? "{}").version;
-          if (typeof next === "string" && /^[0-9a-f]{32}$/.test(next) && next !== this.version) {
-            this.version = next;
+          const next = JSON.parse(await readTextFile(`${dir}/selected.json`) ?? "{}");
+          if (typeof next.version === "string" && /^[0-9a-f]{32}$/.test(next.version) && next.version !== this.sprite?.version) {
+            this.sprite = next;
             this.frame = 0;
             cx.notify();
           }
@@ -32,12 +32,17 @@ export default class PetdexPet extends View {
         }
       }
     });
-    if (options?.animate === false) return;
+    this.animateByDefault = options?.animate !== false;
     cx.timer.every(160, (cx) => {
-      if (!window()?.visible) return;
-      this.frame = (this.frame + 1) % (this.state === "done" ? 5 : 6);
+      const clip = this.sprite?.clips?.[this.state];
+      if (!clip || !window()?.visible || !this.animated()) return;
+      this.frame = (this.frame + 1) % clip[1];
       cx.notify();
     });
+  }
+
+  animated() {
+    return shared("petdex-pet.animate") ?? this.animateByDefault;
   }
 
   render() {
@@ -48,10 +53,25 @@ export default class PetdexPet extends View {
       this.state = state;
       this.frame = 0;
     }
-    return div().size_full().flex().items_center().justify_center()
-      .child(div().id("choose-pet").w(48).h(52).cursor_pointer().role("button").accessibility_label("Choose pet")
+    const height = this.height ?? 52;
+    const width = height * 192 / 208;
+    const frame = this.animated() ? this.frame : 0;
+    const clip = this.sprite?.clips?.[state];
+    const picture = () => image(`mods/petdex-pet/${this.sprite.version}/sprite.png`)
+      .absolute().w(6 * width).h(4 * height).left(-frame * width).top(-clip[0] * height);
+
+    return div().id("petdex-slot").size_full().flex().items_center().justify_center()
+      .on_size_change((size, cx) => {
+        const zoom = settings().zoom ?? 1;
+        const height = Math.max(0, Math.min(92, size.height / zoom - 4, size.width / zoom * 208 / 192));
+        if (this.height === height) return;
+        this.height = height;
+        cx.notify();
+      })
+      .child(div().id("choose-pet").w(width).h(height).relative().overflow_hidden()
+        .cursor_pointer().role("button").accessibility_label("Choose pet")
         .tooltip(`Choose pet · ${labels[state]}`)
         .on_click(() => run("mod.open", { name: "petdex-pet" }))
-        .when(Boolean(this.version), (el) => el.child(image(`mods/petdex-pet/${this.version}/${state}-${this.frame}.png`).size_full())));
+        .when(Boolean(clip), (el) => el.child(picture())));
   }
 }

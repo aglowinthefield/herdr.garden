@@ -150,7 +150,7 @@ In a [personal layout](#tab-names), add this block to the sidebar's `children`, 
 { "id": "petdex-pet", "type": "block", "content": { "mod": "petdex-pet" }, "size": { "px": 56 } }
 ```
 
-For still poses, add `"props": { "animate": false }` inside `content`. Remove the block to hide the pet.
+The picker also lets you change the sidebar pet's **Size** and turn **Animation** off. A still pet changes pose when the tab status changes. Remove the layout block to hide the pet.
 
 ## License
 

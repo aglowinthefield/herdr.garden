@@ -104,13 +104,18 @@ def install(folder, dest):
         version = uuid.uuid4().hex
         assets = stage / version
         assets.mkdir()
+        # One texture for every pose: changing the viewport does not ask
+        # GPUI to decode another image between frames.
+        clips = {}
+        rows = []
         for state, (row, frames) in POSES.items():
-            magick(*LIMITS, source, "-crop", f"1536x208+0+{row * 208}", "+repage",
-                   "-crop", "192x208", "+repage", "-delete", f"{frames}-7",
-                   "-filter", "point", "-resize", "96x104", "-strip",
-                   str(assets / f"{state}-%d.png"))
+            clips[state] = [len(clips), frames]
+            rows.extend(("(", source, "-crop", f"1152x208+0+{row * 208}", "+repage", ")"))
+        magick(*LIMITS, *rows, "-append", "-strip", str(assets / "sprite.png"))
 
-        (stage / SELECTION).write_text(json.dumps({"folder": str(folder), "version": version}), encoding="utf-8")
+        (stage / SELECTION).write_text(json.dumps({
+            "folder": str(folder), "version": version, "clips": clips,
+        }), encoding="utf-8")
         if MOD != dest.resolve():
             for name in MOD_FILES:
                 shutil.copyfile(MOD / name, stage / name)

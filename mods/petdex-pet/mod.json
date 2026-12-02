@@ -1,6 +1,6 @@
 {
   "place": "none",
   "title": "Petdex pet",
-  "overlay": { "kind": "dialog", "width": 352, "height": 384 },
+  "overlay": { "kind": "dialog", "width": 352, "height": 448 },
   "palette": [{ "title": "Choose Petdex pet", "command": "mod.open", "args": { "name": "petdex-pet" } }]
 }
