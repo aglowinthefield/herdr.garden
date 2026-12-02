@@ -73,6 +73,8 @@ A mod that names each tab after what runs in it, and updates the name as that ch
 - A program's title, such as `main.rs` for Neovim, or the program's name.
 - A shell's folder, when it differs from the space's folder.
 
+<img src="previews/tab-names.png" width="555" alt="Herdr's tab bar with tabs named Fix checkout redirect, main.rs, web, and Approve schema migration">
+
 Otherwise the tab keeps Herdr's automatic name, its position. A name has to hold for 4 seconds before the tab changes, so short-lived titles don't flicker.
 
 Tabs you name yourself stay as you named them. To hand a tab back, rename it to an empty name.
@@ -100,6 +102,8 @@ The naming rules are in `mods/tab-names/naming.js`. Run their tests with `node -
 ## Blocked badge
 
 A mod that puts the number of blocked agents on Herdr's Dock icon, so you can see an agent waiting for you from another app. The badge clears when none are blocked. macOS only; other platforms ignore it.
+
+<img src="previews/blocked-badge.png" width="61" alt="Herdr's Dock icon with a red badge reading 1">
 
 ```sh
 ./install.sh blocked-badge
