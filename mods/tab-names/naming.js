@@ -1,6 +1,7 @@
 // Pure naming rules for tab-names: no Herdr imports, so `node --test` can run them.
 
 export const MAX_LENGTH = 28;
+const AGENT_MAX_LENGTH = 22;
 
 const basename = (path) => (path ?? "").replace(/\/+$/, "").split("/").pop() ?? "";
 
@@ -33,7 +34,10 @@ function escape(s) {
 }
 
 export function truncate(name, max = MAX_LENGTH) {
-  return name.length <= max ? name : name.slice(0, max - 1).trimEnd() + "…";
+  if (name.length <= max) return name;
+  const prefix = name.slice(0, max - 1);
+  const whole = /\s/u.test(name[max - 1]) ? prefix : prefix.replace(/\s+\S*$/u, "");
+  return (whole || prefix).trimEnd() + "…";
 }
 
 const RANK = { blocked: 0, working: 1, done: 2, idle: 3 };
@@ -56,9 +60,10 @@ export function nameForTab(panes, space) {
   if (!p) return null;
   const program = p.program?.name;
   const task = taskFromTitle(p.title, { program, cwd: p.cwd, space: space?.name });
-  if (task) return truncate(task);
+  const agent = p.program?.agent || p.status;
+  if (task) return truncate(task, agent ? AGENT_MAX_LENGTH : MAX_LENGTH);
   // An agent that hasn't said what it's doing: "pi" says less than the tab's number.
-  if (p.program?.agent || p.status) return null;
+  if (agent) return null;
   if (p.program && !p.program.shell) return truncate(program);
   const folder = basename(p.cwd);
   if (folder && folder !== space?.name && p.cwd !== "~") return truncate(folder);

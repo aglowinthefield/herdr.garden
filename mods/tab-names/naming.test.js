@@ -55,6 +55,12 @@ test("long names are cut with an ellipsis", () => {
   assert.ok(truncate("a".repeat(40)).endsWith("…"));
 });
 
+test("long agent titles shorten at a word boundary", () => {
+  const pane = { terminal: "t1", program: pi, status: "working" };
+  assert.equal(nameForTab([{ ...pane, title: "π - Herdr desktop app mods verification" }], space), "Herdr desktop app…");
+  assert.equal(nameForTab([{ ...pane, title: "π - Fix checkout redirect" }], space), "Fix checkout redirect");
+});
+
 test("a name must hold for two ticks before it is used", () => {
   const tab = { name: "1", named: false };
   const first = decide(tab, "Fix login", undefined, undefined);
