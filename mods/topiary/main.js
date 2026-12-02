@@ -3,7 +3,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, exec, nextCommand, notify, panes, spaces, theme, window } from "herdr";
-import { arrivals, rows, spaceRepos } from "./running.js";
+import { arrivals, groups, rows, spaceRepos } from "./running.js";
 
 // Each poll starts a node process and reads every card, so poll only as often as a run's tool changes.
 const POLL_MS = 10000;
@@ -21,6 +21,7 @@ export default class Topiary extends View {
     this.error = null;
     this.loading = false;
     this.folded = localStorage.getItem("folded") === "1";
+    try { this.foldedRepos = new Set(JSON.parse(localStorage.getItem("foldedRepos") ?? "[]")); } catch { this.foldedRepos = new Set(); }
     try { this.known = JSON.parse(localStorage.getItem("waiting") ?? "null"); } catch { this.known = null; }
     if (checking()) return;
     // A toast's click comes back as "open <board> <card>", or "open" for the board's home page.
@@ -63,7 +64,7 @@ export default class Topiary extends View {
       return;
     }
     for (const r of fresh) {
-      notify({ title: r.title, body: r.detail, action: { name: `topiary.open ${r.board} ${r.id}` } });
+      notify({ title: r.title, body: [r.repo, r.detail || "Your turn"].join(" · "), action: { name: `topiary.open ${r.board} ${r.id}` } });
     }
   }
 
@@ -95,26 +96,50 @@ export default class Topiary extends View {
       .child(h_flex().gap(9).items_center()
         .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(r.title))
         .child(mark))
-      .child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail));
+      .when(Boolean(r.detail), (el) => el.child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail)));
 
     // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
     const grow = () => image(`mods/topiary/grow-${light(t.chrome) ? "light" : "dark"}.gif`).size(16).flex_none();
     const dot = () => div().size(7).mx(3).flex_none().rounded(4).bg(t.blocked);
 
-    const fold = div().id("tp-fold").flex_1().flex().justify_end().text_color(t.dim)
+    const chevron = (open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim);
+    const fold = div().id("tp-fold").flex_1().flex().justify_end()
       .cursor_pointer().hover((s) => s.text_color(t.foreground))
       .on_click((_e, cx) => {
         this.folded = !this.folded;
         localStorage.setItem("folded", this.folded ? "1" : "0");
         cx.notify();
       })
-      .child(svg(`mods/workspace-chrome/chevron-${this.folded ? "right" : "down"}.svg`).size(11));
+      .child(chevron(!this.folded));
+
+    // A repository's header folds its cards; the shown space's says so.
+    const group = (g) => {
+      const open = !this.foldedRepos.has(g.repo);
+      return h_flex().id(`tp-repo-${g.repo}`).px(8).pt(8).h(28).flex_none().gap(6).items_center().text_size(11)
+        .cursor_pointer().hover((s) => s.text_color(t.foreground))
+        .on_click((_e, cx) => {
+          open ? this.foldedRepos.add(g.repo) : this.foldedRepos.delete(g.repo);
+          localStorage.setItem("foldedRepos", JSON.stringify([...this.foldedRepos]));
+          cx.notify();
+        })
+        .child(div().font_medium().text_color(g.here ? t.foreground : t.muted).child(g.repo))
+        .child(div().text_color(t.dim).child(String(g.rows.length)))
+        .when(g.here, (el) => el.child(div().text_color(t.dim).child("· this space")))
+        .child(div().flex_1())
+        .child(chevron(open));
+    };
+    const waited = (r) => h_flex().flex_none().gap(6).items_center()
+      .child(div().text_size(11).text_color(t.dim).child(r.waited))
+      .child(dot());
 
     const list = [
       header("Running", running.length, t.working),
       ...running.map((r) => row(r, grow())),
       header("Needs you", waiting.length, t.blocked, fold),
-      ...(this.folded ? [] : waiting.map((r) => row(r, dot()))),
+      ...(this.folded ? [] : groups(waiting).flatMap((g) => [
+        group(g),
+        ...(this.foldedRepos.has(g.repo) ? [] : g.rows.map((r) => row(r, waited(r)))),
+      ])),
     ];
 
     const status = this.error

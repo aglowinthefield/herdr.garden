@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arrivals, elapsed, rows, spaceRepos } from "./running.js";
+import { age, arrivals, elapsed, groups, rows, spaceRepos } from "./running.js";
 
 const now = Date.parse("2026-12-02T21:00:00Z");
 
@@ -18,8 +18,8 @@ test("rows lay out running work and cards waiting for you", () => {
       { kind: "pr", cardId: "c2", boardId: "b2", repo: "/home/me/code/silk", title: "Fix login", startedAt: null, tool: "", queued: false, continues: true },
     ],
     waiting: [
-      { id: "c3", repo: "/home/me/code/silk", title: "Leave real words alone", status: "review" },
-      { id: "c4", repo: "/home/me/code/silk", title: "Flaky test", status: "failed", failureSummary: "Tests failed" },
+      { id: "c3", repo: "/home/me/code/silk", title: "Leave real words alone", status: "review", reviewSince: "2026-11-29T20:00:00Z", updatedAt: "2026-12-02T20:00:00Z" },
+      { id: "c4", repo: "/home/me/code/silk", title: "Flaky test", status: "failed", failureSummary: "Tests failed", reviewSince: null, updatedAt: "2026-12-02T16:30:00Z" },
     ],
     queued: { total: 3, runs: 3, reviews: 0, drafts: 0, prs: 0 },
   };
@@ -29,21 +29,28 @@ test("rows lay out running work and cards waiting for you", () => {
       { id: "c2", board: "b2", title: "Fix login", here: false, detail: "Opening PR · silk · starting" },
     ],
     waiting: [
-      { id: "c3", board: "/home/me/code/silk", title: "Leave real words alone", here: false, failed: false, detail: "Your turn · silk" },
-      { id: "c4", board: "/home/me/code/silk", title: "Flaky test", here: false, failed: true, detail: "Failed · silk · Tests failed" },
+      { id: "c3", board: "/home/me/code/silk", title: "Leave real words alone", repo: "silk", here: false, failed: false, waited: "3d", detail: "" },
+      { id: "c4", board: "/home/me/code/silk", title: "Flaky test", repo: "silk", here: false, failed: true, waited: "4h", detail: "Failed · Tests failed" },
     ],
     queued: 3,
   });
 });
 
-test("cards in the shown space's repository come first, from its folder or a worktree inside it", () => {
+test("ages read minutes, hours, then days", () => {
+  assert.equal(age("2026-12-02T20:59:30Z", now), "<1m");
+  assert.equal(age("2026-12-02T20:20:00Z", now), "40m");
+  assert.equal(age("2026-12-02T15:00:00Z", now), "6h");
+  assert.equal(age("2026-11-25T21:00:00Z", now), "7d");
+  assert.equal(age(undefined, now), "");
+});
+
+test("waiting cards group by repository, the shown space's first, then the one whose card comes first", () => {
   const card = (id, repo) => ({ id, repo, title: id, status: "review" });
-  const view = { waiting: [card("a", "/srv/code/topiary"), card("b", "/srv/code/silk"), card("c", "/srv/code/silk")] };
-  const order = (space, cwds) => rows(view, now, spaceRepos(space, cwds)).waiting.map((r) => r.id);
-  assert.deepEqual(order({ name: "api" }, ["/Users/me/code/silk/.worktrees/fix", null]), ["b", "c", "a"]);
-  assert.deepEqual(order({ name: "topiary" }, []), ["a", "b", "c"]);
-  assert.deepEqual(order({ name: "notes" }, ["/Users/me/notes"]), ["a", "b", "c"]);
-  assert.deepEqual(order(undefined), ["a", "b", "c"]);
+  const view = { waiting: [card("a", "/srv/code/topiary"), card("b", "/srv/code/silk"), card("c", "/srv/code/topiary"), card("d", "/srv/code/silk")] };
+  const order = (space, cwds) => groups(rows(view, now, spaceRepos(space, cwds)).waiting).map((g) => `${g.repo}:${g.rows.map((r) => r.id).join("")}`);
+  assert.deepEqual(order({ name: "api" }, ["/Users/me/code/silk/.worktrees/fix", null]), ["silk:bd", "topiary:ac"]);
+  assert.deepEqual(order({ name: "notes" }, ["/Users/me/notes"]), ["topiary:ac", "silk:bd"]);
+  assert.deepEqual(order(undefined), ["topiary:ac", "silk:bd"]);
 });
 
 test("arrivals are the cards that weren't waiting last time, and none on the first poll", () => {
