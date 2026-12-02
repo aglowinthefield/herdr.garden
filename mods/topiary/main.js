@@ -58,15 +58,16 @@ export default class Topiary extends View {
       .child(div().text_color(t.dim).child(String(count)))
       .when(Boolean(extra), (el) => el.child(extra));
 
-    const row = (r, mark) => h_flex()
-      .id(`tp-${r.id}`).px(8).py(4).flex_none().rounded(8).gap(9).items_center()
+    // The mark sits on the title's line, as in Topiary: centered on two lines it falls in the gap between them.
+    const row = (r, mark) => v_flex()
+      .id(`tp-${r.id}`).px(8).py(4).flex_none().rounded(8)
       .cursor_pointer().hover((s) => s.bg(t.hover))
       .tooltip(r.title)
       .on_click(() => this.open(r))
-      .child(v_flex().flex_1().min_w(0)
-        .child(div().truncate().text_color(t.foreground).child(r.title))
-        .child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail)))
-      .child(mark);
+      .child(h_flex().gap(9).items_center()
+        .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(r.title))
+        .child(mark))
+      .child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail));
 
     // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
     const grow = () => image(`mods/topiary/grow-${light(t.chrome) ? "light" : "dark"}.gif`).size(16).flex_none();
