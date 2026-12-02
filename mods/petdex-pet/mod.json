@@ -1,1 +1,6 @@
-{ "place": "none", "title": "Petdex pet" }
+{
+  "place": "none",
+  "title": "Petdex pet",
+  "overlay": { "kind": "dialog", "width": 352, "height": 384 },
+  "palette": [{ "title": "Choose Petdex pet", "command": "mod.open", "args": { "name": "petdex-pet" } }]
+}

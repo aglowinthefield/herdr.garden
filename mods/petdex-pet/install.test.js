@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,41 +8,70 @@ import { fileURLToPath } from "node:url";
 
 const installer = fileURLToPath(new URL("../../install.sh", import.meta.url));
 
-test("imports both sprite layouts and retains the last pet if the next sheet is invalid", (t) => {
-  const home = mkdtempSync(join(tmpdir(), "petdex-pet-test-"));
+test("lists installed pets, switches sprite layouts, and keeps the last pet on a failed switch", (t) => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "petdex-pet-test-")));
   t.after(() => rmSync(home, { force: true, recursive: true }));
   const folder = join(home, "local pet");
-  const sheet = join(folder, "atlas.png");
+  const next = join(home, ".petdex", "pets", "second-pet");
   const dest = join(home, "mods", "petdex-pet");
-  mkdirSync(folder);
-  writeFileSync(join(folder, "pet.json"), JSON.stringify({ spritesheetPath: "atlas.png" }));
-  const install = () => spawnSync(installer, ["petdex-pet", folder], {
-    env: { ...process.env, HERDR_APP_HOME: home }, encoding: "utf8",
-  });
+  const env = { ...process.env, HOME: home, CODEX_HOME: join(home, "codex"), HERDR_APP_HOME: home };
+  const command = (arg) => spawnSync("python3", [join(dest, "import.py"), arg, dest], { env, encoding: "utf8" });
+  const selection = () => JSON.parse(readFileSync(join(dest, "selected.json"), "utf8"));
+  const library = () => JSON.parse(command("--list").stdout);
 
-  for (const height of [1872, 2288]) {
+  let previous;
+  for (const [height, pet] of [[1872, folder], [2288, next]]) {
+    mkdirSync(pet, { recursive: true });
+    const name = pet === folder ? "Sample pet" : "Second pet";
+    writeFileSync(join(pet, "pet.json"), JSON.stringify({ displayName: name, spritesheetPath: "atlas.png" }));
+    const sheet = join(pet, "atlas.png");
     execFileSync("magick", ["-size", `1536x${height}`, "xc:red",
       "-fill", "yellow", "-draw", "rectangle 0,832 1535,1039",
       "-fill", "lime", "-draw", "rectangle 0,1248 1535,1455",
       "-fill", "blue", "-draw", "rectangle 0,1456 1535,1663", sheet]);
-    const result = install();
+
+    if (pet === next) {
+      const codex = join(env.CODEX_HOME, "pets", "codex-pet");
+      mkdirSync(codex, { recursive: true });
+      writeFileSync(join(codex, "pet.json"), "{}");
+      writeFileSync(join(codex, "spritesheet.webp"), "");
+      mkdirSync(join(env.CODEX_HOME, "pets", "broken-pet"));
+      writeFileSync(join(env.CODEX_HOME, "pets", "broken-pet", "pet.json"), "{");
+      assert.deepEqual(library(), { selected: folder, pets: [
+        { name: "codex-pet", folder: codex, slug: "codex-pet" },
+        { name: "Sample pet", folder, slug: "local pet" },
+        { name: "Second pet", folder: next, slug: "second-pet" },
+      ] });
+    }
+
+    const result = pet === folder
+      ? spawnSync(installer, ["petdex-pet", folder], { env, encoding: "utf8" })
+      : command(next);
     assert.equal(result.status, 0, result.stderr);
+    const chosen = selection();
+    assert.equal(chosen.folder, pet);
+    assert.equal(library().selected, pet);
+    const assets = join(dest, chosen.version);
+    if (previous) assert.equal(existsSync(previous), false);
+    previous = assets;
     for (const [state, color, frames] of [
       ["idle", "FF0000", 6], ["working", "0000FF", 6],
       ["blocked", "00FF00", 6], ["done", "FFFF00", 5],
     ]) {
-      const files = readdirSync(dest).filter((name) => name.startsWith(`${state}-`));
+      const files = readdirSync(assets).filter((name) => name.startsWith(`${state}-`));
       assert.equal(files.length, frames);
-      const frame = join(dest, `${state}-0.png`);
+      const frame = join(assets, `${state}-0.png`);
       const sample = execFileSync("magick", [frame, "-format", "%wx%h:%[hex:p{0,0}]", "info:"], { encoding: "utf8" });
       assert.equal(sample.slice(0, 13), `96x104:${color}`);
     }
   }
 
-  const prior = readFileSync(join(dest, "idle-0.png"));
-  execFileSync("magick", ["-size", "16x16", "xc:red", sheet]);
-  const bad = install();
+  const before = selection();
+  const prior = readFileSync(join(previous, "idle-0.png"));
+  execFileSync("magick", ["-size", "16x16", "xc:red", join(next, "atlas.png")]);
+  const bad = command(next);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /Petdex spritesheet/);
-  assert.deepEqual(readFileSync(join(dest, "idle-0.png")), prior);
+  assert.deepEqual(selection(), before);
+  assert.deepEqual(readFileSync(join(previous, "idle-0.png")), prior);
 });

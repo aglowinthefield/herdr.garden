@@ -140,7 +140,9 @@ npx petdex install boba
 ./install.sh petdex-pet ~/.petdex/pets/boba
 ```
 
-Pets in `~/.codex/pets/` work too. The importer reads the standard 1536×1872 and 1536×2288 PNG or WebP sheets and saves the frames locally. Run it again with another folder to change pets.
+To switch pets, click the pet in the sidebar or run **Choose Petdex pet** from Herdr's command palette. Search by name, then click a result or use the arrow keys and Enter. Herdr remembers your choice.
+
+The picker finds pets in `~/.petdex/pets/` and `~/.codex/pets/` (or `$CODEX_HOME/pets/`). The importer reads standard 1536×1872 and 1536×2288 PNG or WebP sheets. To start with a pet stored elsewhere, pass its folder to the installer.
 
 In a [personal layout](#tab-names), add this block to the sidebar's `children`, just before `sidebar-footer`:
 
