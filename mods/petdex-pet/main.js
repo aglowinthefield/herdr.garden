@@ -57,13 +57,14 @@ export default class PetdexPet extends View {
     const width = height * 192 / 208;
     const frame = this.animated() ? this.frame : 0;
     const clip = this.sprite?.clips?.[state];
-    const padded = this.sprite?.padding;
-    const gutter = padded ?? 0;
-    const scale = height / (padded ? 212 : 208);
+    // The viewport shows one frame's 192×208 art; the gutter keeps the
+    // texture's edges outside it.
+    const gutter = this.sprite?.gutter ?? 0;
+    const scale = height / 208;
     const picture = () => image(`mods/petdex-pet/${this.sprite.version}/sprite.png`)
-      .absolute().w(6 * (padded ? 196 : 192) * scale).h(4 * (padded ? 212 : 208) * scale)
-      .left(-frame * (padded ? 196 : 192) * scale - gutter * scale)
-      .top(-clip[0] * scale);
+      .absolute().w(6 * (192 + 2 * gutter) * scale).h(4 * (208 + 2 * gutter) * scale)
+      .left(-(frame * (192 + 2 * gutter) + gutter) * scale)
+      .top(-(clip[0] * (208 + 2 * gutter) + gutter) * scale);
 
     return div().id("petdex-slot").size_full().flex().items_center().justify_center()
       .on_size_change((size, cx) => {

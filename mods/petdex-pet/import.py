@@ -11,8 +11,9 @@ import uuid
 
 # Row and frame count.
 # https://github.com/crafter-station/petdex/blob/main/src/lib/pet-states.ts
-PADDING = 2
-FRAME = (192, 208)
+# Transparent border around every frame. Herdr draws a faint line along an
+# image's edge, so the viewport must never reach the edge of the texture.
+GUTTER = 8
 POSES = {
     "idle": (0, 6),
     "working": (7, 6),
@@ -108,24 +109,25 @@ def install(folder, dest):
         assets.mkdir()
         # One texture for every pose: changing the viewport does not ask
         # GPUI to decode another image between frames.
-        # Transparent gutters keep GPU sampling from reaching the next frame.
-        clips = {state: [PADDING + index * (FRAME[1] + 2 * PADDING), frames]
-                 for index, (state, (_row, frames)) in enumerate(POSES.items())}
-        for row, (state, (source_row, _frames)) in enumerate(POSES.items()):
-            cells = [f"{assets / f'cell-{row}-{frame}.png'}" for frame in range(6)]
-            for frame, cell in enumerate(cells):
+        clips = {state: [row, frames] for row, (state, (_source, frames)) in enumerate(POSES.items())}
+        rows = []
+        for row, (source_row, _frames) in enumerate(POSES.values()):
+            cells = []
+            for frame in range(6):
+                cell = assets / f"cell-{row}-{frame}.png"
                 magick(*LIMITS, source, "-crop", f"192x208+{frame * 192}+{source_row * 208}",
-                       "+repage", "-bordercolor", "none", "-border", f"{PADDING}x{PADDING}", cell)
-            magick(*LIMITS, *cells, "+append", str(assets / f"row-{row}.png"))
+                       "+repage", "-bordercolor", "none", "-border", f"{GUTTER}x{GUTTER}", str(cell))
+                cells.append(cell)
+            rows.append(assets / f"row-{row}.png")
+            magick(*LIMITS, *cells, "+append", str(rows[-1]))
             for cell in cells:
-                (assets / cell).unlink()
-        magick(*LIMITS, *(assets / f"row-{row}.png" for row in range(len(POSES))),
-               "-append", "-strip", str(assets / "sprite.png"))
-        for row in range(len(POSES)):
-            (assets / f"row-{row}.png").unlink()
+                cell.unlink()
+        magick(*LIMITS, *rows, "-append", "-strip", str(assets / "sprite.png"))
+        for row in rows:
+            row.unlink()
 
         (stage / SELECTION).write_text(json.dumps({
-            "folder": str(folder), "version": version, "clips": clips, "padding": PADDING,
+            "folder": str(folder), "version": version, "clips": clips, "gutter": GUTTER,
         }), encoding="utf-8")
         if MOD != dest.resolve():
             for name in MOD_FILES:

@@ -61,14 +61,13 @@ test("lists installed pets, switches sprite layouts, and keeps the last pet on a
     ]) {
       const [row, count] = chosen.clips[state];
       assert.equal(count, frames);
-      const padding = chosen.padding;
-      assert.equal(padding, 2);
-      // Both ends of the clip must be present, with empty gutters around it.
+      const g = chosen.gutter;
+      // Both ends of the clip must be present, with an empty border around each frame.
       for (const frame of [0, count - 1]) {
-        const x = frame * 196;
-        const y = row - padding;
-        samples.push([x + padding, y + padding, color], [x + padding + 191, y + padding + 207, color]);
-        for (const [dx, dy] of [[1, 106], [194, 106], [98, 1], [98, 210]]) {
+        const x = frame * (192 + 2 * g);
+        const y = row * (208 + 2 * g);
+        samples.push([x + g, y + g, color], [x + g + 191, y + g + 207, color]);
+        for (const [dx, dy] of [[g - 1, 104], [g + 192, 104], [96, g - 1], [96, g + 208]]) {
           samples.push([x + dx, y + dy, "00000000"]);
         }
       }
@@ -77,7 +76,7 @@ test("lists installed pets, switches sprite layouts, and keeps the last pet on a
     const sample = execFileSync("magick", [sprite, "-format",
       "%wx%h " + samples.map(([x, y]) => `%[hex:p{${x},${y}}]`).join(" "), "info:"], { encoding: "utf8" });
     assert.deepEqual(sample.split(" ").map((value, i) => i ? value.slice(0, value === "00000000" ? 8 : 6) : value),
-      ["1176x848", ...samples.map(([, , color]) => color)]);
+      [`${6 * (192 + 2 * chosen.gutter)}x${4 * (208 + 2 * chosen.gutter)}`, ...samples.map(([, , color]) => color)]);
   }
 
   const before = selection();
