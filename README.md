@@ -4,6 +4,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 
 - [Themes](#themes): 11 terminal colour themes.
 - [Tab names](#tab-names): names tabs after what runs in them.
+- [Blocked badge](#blocked-badge): shows how many agents are blocked on the Dock icon.
 
 ```sh
 git clone https://github.com/aglowinthefield/herdr.garden
@@ -95,6 +96,16 @@ Or add the block to a layout file yourself:
 To see what it would do without renaming anything, give the block `"props": { "dry_run": true }`. It then writes its choices to the shared value `tab-names.preview`, in `~/.config/herdr-app/shared.json`.
 
 The naming rules are in `mods/tab-names/naming.js`. Run their tests with `node --test mods/tab-names/*.test.js`.
+
+## Blocked badge
+
+A mod that puts the number of blocked agents on Herdr's Dock icon, so you can see an agent waiting for you from another app. The badge clears when none are blocked. macOS only; other platforms ignore it.
+
+```sh
+./install.sh blocked-badge
+```
+
+Like tab names, it has no view and runs in a 0 px block. Herdr adds the block to a personal layout by itself; on a shipped layout, clone it first (see [Tab names](#tab-names)).
 
 ## License
 
