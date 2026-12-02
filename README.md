@@ -5,6 +5,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Themes](#themes): 11 terminal colour themes.
 - [Tab names](#tab-names): names tabs after what runs in them.
 - [Blocked badge](#blocked-badge): shows how many agents are blocked on the Dock icon.
+- [Tab plus](#tab-plus): puts the new-tab button next to the last tab.
 
 ```sh
 git clone https://github.com/aglowinthefield/herdr.garden
@@ -110,6 +111,20 @@ A mod that puts the number of blocked agents on Herdr's Dock icon, so you can se
 ```
 
 Like tab names, it has no view and runs in a 0 px block. Herdr adds the block to a personal layout by itself; on a shipped layout, clone it first (see [Tab names](#tab-names)).
+
+## Tab plus
+
+Moves the **+** button from the far edge of the tab bar to just after the last tab. When tabs overflow, the strip still scrolls, but no longer draws a scrollbar.
+
+<img src="previews/tab-plus.png" width="330" alt="Herdr tab bar with the new-tab button immediately after the Checkout and Tests tabs">
+
+```sh
+./install.sh tab-plus
+```
+
+In your personal layout, change the tabs block's `content.mod` from `tabs` to `tab-plus`. If you're using the shipped Herdr layout, [clone it first](#tab-names). Set it back to `tabs` to undo the change.
+
+The installer builds a separate copy from the tab bar in your installed Herdr app. Run it again after a Herdr update. If the patch no longer fits, it leaves your last installed copy in place.
 
 ## License
 

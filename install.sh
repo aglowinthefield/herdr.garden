@@ -3,12 +3,13 @@
 #   ./install.sh themes             install every theme
 #   ./install.sh themes nord dracula install some
 #   ./install.sh tab-names          install a mod from mods/
+#   ./install.sh tab-plus           customize the installed Herdr tab bar
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 
-usage() { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 [ $# -ge 1 ] || usage 1
 module=$1; shift
@@ -25,6 +26,30 @@ case $module in
       cp "$src" "$home/themes/"
       echo "installed $name"
     done
+    ;;
+  tab-plus)
+    [ $# -eq 0 ] || usage 1
+    source="$home/mods/tabs/main.js"
+    dest="$home/mods/tab-plus"
+    files="$here/mods/tab-plus"
+    [ -f "$source" ] || { echo "Open Herdr once to install its tab bar: $source" >&2; exit 1; }
+    if [ -e "$dest" ] && ! cmp -s "$files/mod.json" "$dest/mod.json"; then
+      echo "Another mod already uses $dest" >&2
+      exit 1
+    fi
+    stage=$(mktemp -d "$home/.tab-plus.XXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    if ! patch -fs -F 0 -r "$stage/reject" -o "$stage/main.js" "$source" "$files/tabs.patch"; then
+      echo "tab-plus does not match this version of Herdr's tab bar; no mod files changed" >&2
+      exit 1
+    fi
+    if [ -d "$dest" ]; then
+      mv "$stage/main.js" "$dest/main.js"
+    else
+      cp "$files/mod.json" "$stage/"
+      mv "$stage" "$dest"
+    fi
+    echo "installed tab-plus"
     ;;
   -h|--help) usage ;;
   *)
