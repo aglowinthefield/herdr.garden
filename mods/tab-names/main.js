@@ -1,18 +1,19 @@
 // Names each tab after what runs in it: an agent's task, a program, or a folder.
 // Tabs you name yourself are left alone; rename one to "" to hand it back.
 import { View, div } from "gpui-kit";
-import { checking, machines, panes, run, setShared, spaces } from "herdr";
+import { checking, machines, panes, props, run, setShared, spaces } from "herdr";
 import { decide, nameForTab } from "./naming.js";
 
 const TICK_MS = 2000;
 
 export default class TabNames extends View {
-  init(props, cx) {
+  init(_props, cx) {
     try { this.mine = JSON.parse(localStorage.getItem("mine") ?? "{}"); } catch { this.mine = {}; }
     this.seen = {};
     // Block props {"dry_run": true}: write what it would do to
-    // shared("tab-names.preview") instead of renaming.
-    this.dryRun = props?.dry_run === true;
+    // shared("tab-names.preview") instead of renaming. Read them with props():
+    // init's first argument is null for layout blocks.
+    this.dryRun = props()?.dry_run === true;
     if (checking()) return;
     cx.timer.every(TICK_MS, () => this.tick());
   }
