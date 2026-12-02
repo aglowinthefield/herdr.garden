@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { appHome, checking, props, readTextFile, run, settings, shared, spaces, watchFolder, window } from "herdr";
-import { PetPicker } from "./picker.js";
+import { PetPicker, sizeLimits } from "./picker.js";
 
 const labels = { idle: "Idle", working: "Working", blocked: "Waiting for you", done: "Done" };
 
@@ -53,7 +53,7 @@ export default class PetdexPet extends View {
       this.state = state;
       this.frame = 0;
     }
-    const height = this.height ?? 52;
+    const height = this.height ?? sizeLimits.initial;
     const width = height * 192 / 208;
     const frame = this.animated() ? this.frame : 0;
     const clip = this.sprite?.clips?.[state];
@@ -63,7 +63,7 @@ export default class PetdexPet extends View {
     return div().id("petdex-slot").size_full().flex().items_center().justify_center()
       .on_size_change((size, cx) => {
         const zoom = settings().zoom ?? 1;
-        const height = Math.max(0, Math.min(92, size.height / zoom - 4, size.width / zoom * 208 / 192));
+        const height = Math.max(0, Math.min(sizeLimits.max, size.height / zoom - sizeLimits.padding, size.width / zoom * 208 / 192));
         if (this.height === height) return;
         this.height = height;
         cx.notify();

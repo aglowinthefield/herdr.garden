@@ -150,7 +150,7 @@ In a [personal layout](#tab-names), add this block to the sidebar's `children`, 
 { "id": "petdex-pet", "type": "block", "content": { "mod": "petdex-pet" }, "size": { "px": 56 } }
 ```
 
-The picker also lets you change the sidebar pet's **Size** and turn **Animation** off. A still pet changes pose when the tab status changes. Remove the layout block to hide the pet.
+Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter. The **S**, **M**, **L**, and **XL** anchors jump to 32, 64, 128, and 256 pixels. Turn **Animation** off to change poses only when the tab status changes. Remove the layout block to hide the pet.
 
 ## License
 

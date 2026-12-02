@@ -1,8 +1,10 @@
 import { div } from "gpui-kit";
-import { Button, h_flex, v_flex, Input, InputState, ScrollHandle } from "gpui-base";
+import { Button, h_flex, v_flex, Input, InputState, ScrollHandle, Slider, SliderIndicator, SliderState, SliderThumb, SliderTrack } from "gpui-base";
 import { appHome, closeOverlay, exec, layout, run, setShared, shared, theme } from "herdr";
 
-const sizes = [["Small", 40], ["Medium", 56], ["Large", 96]];
+export const sizeLimits = { min: 32, max: 256, initial: 52, padding: 4 };
+const anchors = [["S", sizeLimits.min], ["M", 64], ["L", 128], ["XL", sizeLimits.max]];
+const boundedHeight = (height) => Math.max(sizeLimits.min, Math.min(sizeLimits.max, Math.round(height)));
 
 function sidebarPet(node) {
   if (node?.type === "column") {
@@ -37,6 +39,22 @@ export class PetPicker {
     this.at = 0;
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
+    const px = sidebarPet(layout())?.size?.px;
+    this.size = SliderState.new({
+      min: sizeLimits.min,
+      max: sizeLimits.max,
+      step: 1,
+      scale: "logarithmic",
+      value: px === undefined ? sizeLimits.initial : boundedHeight(px - sizeLimits.padding),
+    });
+    this.sizeInput = InputState.new({ value: String(this.size.value()) });
+    this.sizeInput.on("submit", (_event, cx) => this.applyTypedSize(cx));
+    this.sizeInput.on("blur", (_event, cx) => this.applyTypedSize(cx));
+    this.size.on("change", (value, cx) => {
+      this.sizeInput.set_value(String(value));
+      cx.notify();
+    });
+    this.size.on("release", (value) => this.resize(value));
     this.input = InputState.new({ placeholder: "Search installed pets" });
     this.input.on("change", (_e, cx) => {
       this.at = 0;
@@ -84,12 +102,50 @@ export class PetPicker {
     });
   }
 
-  resize(px) {
+  resize(height) {
+    const px = height + sizeLimits.padding;
     const tree = layout();
     const pet = sidebarPet(tree);
     if (!pet || pet.size?.px === px) return;
     pet.size = { px };
     run("layout.set", { layout: tree });
+  }
+
+  applyTypedSize(cx) {
+    const text = this.sizeInput.value().trim();
+    const value = Number(text);
+    if (text && Number.isFinite(value) && boundedHeight(value) !== this.size.value()) {
+      this.selectSize(boundedHeight(value), cx);
+    } else {
+      this.sizeInput.set_value(String(this.size.value()));
+    }
+  }
+
+  selectSize(height, cx) {
+    this.size.set_value(height);
+    this.sizeInput.set_value(String(height));
+    this.resize(height);
+    cx.notify();
+  }
+
+  sizeControl(t) {
+    const value = this.size.value();
+    const track = SliderTrack.new(this.size).flex().items_center().h(28).w_full().px(12).child(
+      SliderIndicator.new(this.size).relative().w_full().h(4).rounded(2).bg(t.dim)
+        .range_style((fill) => fill.rounded(2).bg(t.foreground))
+        .child(SliderThumb.new(this.size).size(12).rounded(6).bg(t.foreground).ml(-6).mt(-4)),
+    );
+    return h_flex().gap(4).items_start()
+      .child(div().w(68).h(28).flex().items_center().child("Size"))
+      .child(v_flex().flex_1().min_w(0)
+        .child(Slider.new(this.size).child(track))
+        .child(h_flex().justify_between().children(anchors.map(([label, height]) =>
+          choice(t, label, height === value, (_event, cx) => this.selectSize(height, cx))
+            .w(24).px(0).tooltip(`${height} px`)))))
+      .child(h_flex().h(28).gap(4).items_center()
+        .child(div().w(44).h(26).px(5).rounded(5).border_1().border_color(t.border).bg(t.background)
+          .child(Input.new(this.sizeInput).size_full()))
+        .child(div().child("px")));
   }
 
   render() {
@@ -114,9 +170,7 @@ export class PetPicker {
       .child(div().font_semibold().text_size(15).child("Choose pet"))
       .child(div().h(34).flex_none().px(8).rounded(6).border_1().border_color(t.border).bg(t.background)
         .child(Input.new(this.input).size_full()))
-      .when(Boolean(pet), (el) => el.child(h_flex().gap(4).items_center()
-        .child(div().w(68).child("Size"))
-        .children(sizes.map(([label, px]) => choice(t, label, pet.size?.px === px, () => this.resize(px))))))
+      .when(Boolean(pet), (el) => el.child(this.sizeControl(t)))
       .child(h_flex().gap(4).items_center().child(div().w(68).child("Animation"))
         .child(choice(t, "On", animated, () => setShared("petdex-pet.animate", true)))
         .child(choice(t, "Off", !animated, () => setShared("petdex-pet.animate", false))))
