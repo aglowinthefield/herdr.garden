@@ -32,6 +32,18 @@ export function age(since, now) {
   return minutes < 1440 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 1440)}d`;
 }
 
+// What a Review card asks of you, in Topiary's words (reviewActionLabels in its shared/card-state.ts).
+const ACTIONS = { pr_ready: "PR ready", accept_findings: "Accept findings", agent_approved: "Agent approved", needs_you: "Your review" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// A local time for a tooltip: "14:05" today, "Nov 11" before.
+export function when(iso, now) {
+  const d = new Date(iso), today = new Date(now);
+  if (Number.isNaN(d.getTime())) return "";
+  if (d.toDateString() === today.toDateString()) return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
 // Cards in a repository the shown space is in come first; otherwise Topiary's order stands.
 const hereFirst = (list) => [...list].sort((a, b) => b.here - a.here);
 
@@ -54,6 +66,11 @@ export function rows(view, now, here = new Set()) {
     title: w.title,
     here: here.has(repoName(w.repo)),
     detail: [KINDS[w.kind] ?? w.kind, repoName(w.repo), w.startedAt ? elapsed(w.startedAt, now) : "", w.tool || "starting"].filter(Boolean).join(" · "),
+    tip: [
+      w.title,
+      [KINDS[w.kind] ?? w.kind, repoName(w.repo), `card ${w.cardId.slice(0, 8)}`].join(" · "),
+      w.startedAt ? `Started ${when(w.startedAt, now)}, ${elapsed(w.startedAt, now)} ago · ${w.tool || "starting"}` : "Starting",
+    ].join("\n"),
   }));
   const waiting = (view?.waiting ?? []).map((c) => ({
     id: c.id,
@@ -65,6 +82,12 @@ export function rows(view, now, here = new Set()) {
     // A Review card has waited since it reached Review; a failed or interrupted one since it last changed.
     waited: age(c.reviewSince ?? c.updatedAt, now),
     detail: [STEPS[c.status] ?? c.status, c.status === "failed" ? c.failureSummary : ""].filter(Boolean).join(" · "),
+    tip: [
+      c.title,
+      [c.status === "review" ? ACTIONS[c.reviewAction] ?? "Your review" : STEPS[c.status] ?? c.status, repoName(c.repo), `card ${c.id.slice(0, 8)}`].join(" · "),
+      c.status === "failed" && c.failureSummary,
+      `Waiting since ${when(c.reviewSince ?? c.updatedAt, now)}, ${age(c.reviewSince ?? c.updatedAt, now)}`,
+    ].filter(Boolean).join("\n"),
   }));
   return { running: hereFirst(running), waiting, queued: view?.queued?.total ?? 0 };
 }

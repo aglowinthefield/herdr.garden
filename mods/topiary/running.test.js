@@ -1,6 +1,7 @@
+process.env.TZ = "UTC";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { age, arrivals, elapsed, groups, rows, spaceRepos } from "./running.js";
+import { age, arrivals, elapsed, groups, rows, spaceRepos, when } from "./running.js";
 
 const now = Date.parse("2026-12-02T21:00:00Z");
 
@@ -18,19 +19,19 @@ test("rows lay out running work and cards waiting for you", () => {
       { kind: "pr", cardId: "c2", boardId: "b2", repo: "/home/me/code/silk", title: "Fix login", startedAt: null, tool: "", queued: false, continues: true },
     ],
     waiting: [
-      { id: "c3", repo: "/home/me/code/silk", title: "Leave real words alone", status: "review", reviewSince: "2026-11-29T20:00:00Z", updatedAt: "2026-12-02T20:00:00Z" },
+      { id: "c3", repo: "/home/me/code/silk", title: "Leave real words alone", status: "review", reviewAction: "pr_ready", reviewSince: "2026-11-29T20:00:00Z", updatedAt: "2026-12-02T20:00:00Z" },
       { id: "c4", repo: "/home/me/code/silk", title: "Flaky test", status: "failed", failureSummary: "Tests failed", reviewSince: null, updatedAt: "2026-12-02T16:30:00Z" },
     ],
     queued: { total: 3, runs: 3, reviews: 0, drafts: 0, prs: 0 },
   };
   assert.deepEqual(rows(view, now), {
     running: [
-      { id: "c1", board: "b1", title: "Publish Alice", here: false, detail: "Agent review · topiary · 22m · bash" },
-      { id: "c2", board: "b2", title: "Fix login", here: false, detail: "Opening PR · silk · starting" },
+      { id: "c1", board: "b1", title: "Publish Alice", here: false, detail: "Agent review · topiary · 22m · bash", tip: "Publish Alice\nAgent review · topiary · card c1\nStarted 20:38, 22m ago · bash" },
+      { id: "c2", board: "b2", title: "Fix login", here: false, detail: "Opening PR · silk · starting", tip: "Fix login\nOpening PR · silk · card c2\nStarting" },
     ],
     waiting: [
-      { id: "c3", board: "/home/me/code/silk", title: "Leave real words alone", repo: "silk", here: false, failed: false, waited: "3d", detail: "" },
-      { id: "c4", board: "/home/me/code/silk", title: "Flaky test", repo: "silk", here: false, failed: true, waited: "4h", detail: "Failed · Tests failed" },
+      { id: "c3", board: "/home/me/code/silk", title: "Leave real words alone", repo: "silk", here: false, failed: false, waited: "3d", detail: "", tip: "Leave real words alone\nPR ready · silk · card c3\nWaiting since Nov 29, 3d" },
+      { id: "c4", board: "/home/me/code/silk", title: "Flaky test", repo: "silk", here: false, failed: true, waited: "4h", detail: "Failed · Tests failed", tip: "Flaky test\nFailed · silk · card c4\nTests failed\nWaiting since 16:30, 4h" },
     ],
     queued: 3,
   });

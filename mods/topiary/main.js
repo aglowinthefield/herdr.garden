@@ -91,7 +91,7 @@ export default class Topiary extends View {
     const row = (r, mark) => v_flex()
       .id(`tp-${r.id}`).px(8).py(4).flex_none().rounded(8)
       .cursor_pointer().hover((s) => s.bg(t.hover))
-      .tooltip(r.title)
+      .tooltip(r.tip)
       .on_click(() => this.open(r))
       .child(h_flex().gap(9).items_center()
         .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(r.title))
