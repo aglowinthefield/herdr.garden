@@ -3,6 +3,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, exec, nextCommand, notify, panes, spaces, theme, window } from "herdr";
+import { GROW } from "./grow.js";
 import { arrivals, groups, rows, spaceRepos } from "./running.js";
 
 // Each poll starts a node process and reads every card, so poll only as often as a run's tool changes.
@@ -20,6 +21,8 @@ export default class Topiary extends View {
     this.view = null;
     this.error = null;
     this.loading = false;
+    this.frame = 0;
+    this.growing = false;
     this.folded = localStorage.getItem("folded") === "1";
     try { this.foldedRepos = new Set(JSON.parse(localStorage.getItem("foldedRepos") ?? "[]")); } catch { this.foldedRepos = new Set(); }
     try { this.known = JSON.parse(localStorage.getItem("waiting") ?? "null"); } catch { this.known = null; }
@@ -33,6 +36,13 @@ export default class Topiary extends View {
     });
     this.load(cx);
     cx.timer.every(POLL_MS, (cx) => { if (window()?.visible !== false) this.load(cx); });
+    // Herdr shows only a GIF's first frame, so the grow mark steps through its sprite sheet here.
+    // Every tick redraws the window, so it ticks only while a card is running and the window shows.
+    cx.timer.every(GROW.ms, (cx) => {
+      if (!this.growing || !window()?.visible) return;
+      this.frame = (this.frame + GROW.step) % GROW.frames;
+      cx.notify();
+    });
   }
 
   load(cx) {
@@ -80,6 +90,7 @@ export default class Topiary extends View {
     const tab = space?.tabs.find((tab) => tab.active)?.id;
     const here = spaceRepos(space, panes().filter((p) => p.tab === tab).map((p) => p.cwd));
     const { running, waiting, queued } = rows(this.view, Date.now(), here);
+    this.growing = running.length > 0;
 
     const header = (label, count, color, extra) => h_flex()
       .px(8).pt(10).h(30).flex_none().gap(6).items_center().text_size(11).font_medium()
@@ -99,7 +110,16 @@ export default class Topiary extends View {
       .when(Boolean(r.detail), (el) => el.child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail)));
 
     // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
-    const grow = () => image(`mods/topiary/grow-${light(t.chrome) ? "light" : "dark"}.gif`).size(16).flex_none();
+    // A GROW.size window onto the sheet, scaled down so one art pixel is one layout pixel.
+    const grow = () => {
+      const k = 1 / GROW.scale;
+      const { cell, gutter, columns } = GROW;
+      return div().size(GROW.size).flex_none().relative().overflow_hidden()
+        .child(image(`mods/topiary/grow-${light(t.chrome) ? "light" : "dark"}.png`)
+          .absolute().w(columns * cell * k).h(columns * cell * k)
+          .left(-((this.frame % columns) * cell + gutter) * k)
+          .top(-(Math.floor(this.frame / columns) * cell + gutter) * k));
+    };
     const dot = () => div().size(7).mx(3).flex_none().rounded(4).bg(t.blocked);
 
     const chevron = (open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim);

@@ -187,7 +187,7 @@ To show or hide it, run **Toggle Topiary sidebar** from the command palette, or 
 "cmd-alt-b": "layout.toggle:right-sidebar"
 ```
 
-`scripts/build-grow.mjs` draws the grow mark's GIFs from a port of Topiary's `src/grow.tsx`, in its light and dark colours.
+`scripts/build-grow.mjs` draws the grow mark's sprite sheets from a port of Topiary's `src/grow.tsx`, in its light and dark colours.
 
 ## License
 
