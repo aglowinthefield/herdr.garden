@@ -1,0 +1,43 @@
+// Builds a personal layout from Herdr's shipped `main` layout plus this repo's blocks:
+// the Petdex pet above the sidebar footer, the Topiary right sidebar, and the 0 px
+// blocks for tab-names and blocked-badge. Run again after a Herdr update to follow upstream.
+//   node scripts/build-layout.mjs <home> <name>
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const find = (node, id) => {
+  if (node.id === id) return node;
+  for (const child of node.children ?? []) {
+    const hit = find(child, id);
+    if (hit) return hit;
+  }
+};
+
+export function buildLayout(main, version) {
+  const layout = structuredClone(main);
+  const need = (id) => find(layout, id) ?? (() => { throw new Error(`Herdr's main layout has no "${id}" block; its structure changed`); })();
+  const block = (id, mod, size) => ({ id, type: "block", content: { mod }, size: { px: size } });
+
+  const sidebar = need("sidebar").children;
+  sidebar.splice(sidebar.findIndex((c) => c.id === "sidebar-footer"), 0, block("petdex-pet", "petdex-pet", 132));
+
+  const root = need("root").children;
+  root.splice(root.findIndex((c) => c.id === "work") + 1, 0, {
+    id: "right-sidebar", type: "column", size: { px: 279 }, min: 200, max: 480, background: "chrome",
+    children: [{ id: "topiary", type: "block", content: { mod: "topiary" } }],
+  });
+
+  need("work-bottom").children.push(block("tab-names", "tab-names", 0), block("blocked-badge", "blocked-badge", 0));
+
+  layout.cloned_from = { name: "main", ...(version && { version }) };
+  return layout;
+}
+
+if (process.argv[1] === new URL(import.meta.url).pathname) {
+  const [home, name] = process.argv.slice(2);
+  let version;
+  try { version = execFileSync("herdr-app", ["--version"], { encoding: "utf8" }).trim().split(" ").pop(); } catch {}
+  const main = JSON.parse(readFileSync(join(home, "layouts/main.json"), "utf8"));
+  writeFileSync(join(home, "layouts", `${name}.json`), JSON.stringify(buildLayout(main, version), null, 2) + "\n");
+}

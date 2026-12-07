@@ -2,6 +2,7 @@
 
 Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs on its own:
 
+- [Layout](#layout): Herdr's own layout with these mods added.
 - [Themes](#themes): 11 terminal colour themes.
 - [Tab names](#tab-names): names tabs after what runs in them.
 - [Blocked badge](#blocked-badge): shows how many agents are blocked on the Dock icon.
@@ -16,6 +17,16 @@ cd herdr.garden
 ```
 
 The install script copies files into `~/.config/herdr-app`, or into `$HERDR_APP_HOME` when it is set. Herdr picks the files up while it runs, so you don't need to restart it.
+
+## Layout
+
+Herdr replaces its shipped layouts on every start, so the mods below can't live in them, and a copy made with `layout.clone` stays on the version you cloned. This builds a personal layout from the installed Herdr layout and adds the Petdex pet above the sidebar footer, the Topiary right sidebar, and the blocks for tab names and the blocked badge:
+
+```sh
+./install.sh layout mine
+```
+
+Switch to it with `ctrl-shift-l`. After a Herdr update, run it again to follow the new layout. It overwrites that layout's file, so make your own edits in a separate clone. If Herdr's layout no longer has a block the script adds beside, it stops and changes nothing. Install the mods you want first; a block for a mod you haven't installed shows nothing. Herdr's layout already keeps **+** next to the last tab, so you don't need [Tab plus](#tab-plus) with it.
 
 ## Themes
 

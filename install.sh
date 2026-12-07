@@ -5,12 +5,13 @@
 #   ./install.sh tab-names          install a mod from mods/
 #   ./install.sh tab-plus           customize the installed Herdr tab bar
 #   ./install.sh petdex-pet <folder> import a local Petdex pet
+#   ./install.sh layout <name>      build a personal layout from Herdr's own with these mods
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 
-usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 [ $# -ge 1 ] || usage 1
 module=$1; shift
@@ -55,6 +56,13 @@ case $module in
   petdex-pet)
     [ $# -eq 1 ] || usage 1
     python3 "$here/mods/petdex-pet/import.py" "$1" "$home/mods/petdex-pet"
+    ;;
+  layout)
+    [ $# -eq 1 ] || usage 1
+    [ "$1" != main ] || { echo "main is Herdr's own layout; pick another name" >&2; exit 1; }
+    [ -f "$home/layouts/main.json" ] || { echo "Open Herdr once to install its layouts: $home/layouts/main.json" >&2; exit 1; }
+    node "$here/scripts/build-layout.mjs" "$home" "$1"
+    echo "built layout $1; switch to it with ctrl-shift-l"
     ;;
   -h|--help) usage ;;
   *)
