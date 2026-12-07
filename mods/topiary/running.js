@@ -41,6 +41,10 @@ const ACTIONS = {
   review_stopped: ["Review stopped", "wrong"],
 };
 
+// Most urgent first: a run that broke, then review blockers, then your judgement, then cards waiting only on your click.
+const SEVERITY = ["Failed", "Interrupted", "Review stopped", "CI failing", "PR closed", "Changes requested", "Needs you", "Your review", "Accept findings", "PR ready", "Agent approved"];
+const severity = (label) => { const i = SEVERITY.indexOf(label); return i < 0 ? SEVERITY.indexOf("Your review") + 0.5 : i; };
+
 // A Review card has no action while its PR's checks fail or the PR was closed; Topiary still counts it as yours.
 export function step(c) {
   if (c.status === "failed") return ["Failed", "wrong"];
@@ -64,25 +68,14 @@ export function when(iso, now) {
 // Cards in a repository the shown space is in come first; otherwise Topiary's order stands.
 const hereFirst = (list) => [...list].sort((a, b) => b.here - a.here);
 
-// Waiting rows by repository: the shown space's first, then each in the order its first card comes in Topiary's
-// list, so the repository holding the longest wait leads. Rows keep Topiary's order inside their group.
-export function groups(waiting) {
-  const byRepo = new Map();
-  for (const r of waiting) {
-    if (!byRepo.has(r.repo)) byRepo.set(r.repo, { repo: r.repo, here: r.here, rows: [] });
-    byRepo.get(r.repo).rows.push(r);
-  }
-  return hereFirst([...byRepo.values()]);
-}
-
 // `board` is what `topiary open --board` takes: a board id, or the card's repository path.
 export function rows(view, now, here = new Set()) {
   const running = (view?.active ?? []).map((w) => ({
     id: w.cardId,
     board: w.boardId,
     title: w.title,
+    repo: repoName(w.repo),
     here: here.has(repoName(w.repo)),
-    detail: [KINDS[w.kind] ?? w.kind, repoName(w.repo), w.startedAt ? elapsed(w.startedAt, now) : "", w.tool || "starting"].filter(Boolean).join(" · "),
     tip: [
       w.title,
       [KINDS[w.kind] ?? w.kind, repoName(w.repo), `card ${w.cardId.slice(0, 8)}`].join(" · "),
@@ -99,8 +92,8 @@ export function rows(view, now, here = new Set()) {
       here: here.has(repoName(c.repo)),
       tone,
       // A Review card has waited since it reached Review; a failed or interrupted one since it last changed.
-      waited: age(c.reviewSince ?? c.updatedAt, now),
-      detail: [label, c.status === "failed" ? c.failureSummary : ""].filter(Boolean).join(" · "),
+      severity: severity(label),
+      since: Date.parse(c.reviewSince ?? c.updatedAt),
       tip: [
         c.title,
         [label, repoName(c.repo), `card ${c.id.slice(0, 8)}`].join(" · "),
@@ -109,6 +102,8 @@ export function rows(view, now, here = new Set()) {
       ].filter(Boolean).join("\n"),
     };
   });
+  // Most urgent first, then the shown space's repository, then whoever has waited longest.
+  waiting.sort((a, b) => a.severity - b.severity || b.here - a.here || a.since - b.since);
   return { running: hereFirst(running), waiting, queued: view?.queued?.total ?? 0 };
 }
 

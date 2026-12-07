@@ -1,7 +1,7 @@
 process.env.TZ = "UTC";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { age, arrivals, elapsed, groups, rows, spaceRepos, step, when } from "./running.js";
+import { age, arrivals, elapsed, rows, spaceRepos, step, when } from "./running.js";
 
 const now = Date.parse("2026-12-02T21:00:00Z");
 
@@ -24,17 +24,30 @@ test("rows lay out running work and cards waiting for you", () => {
     ],
     queued: { total: 3, runs: 3, reviews: 0, drafts: 0, prs: 0 },
   };
-  assert.deepEqual(rows(view, now), {
-    running: [
-      { id: "c1", board: "b1", title: "Publish Alice", here: false, detail: "Agent review · topiary · 22m · bash", tip: "Publish Alice\nAgent review · topiary · card c1\nStarted 20:38, 22m ago · bash" },
-      { id: "c2", board: "b2", title: "Fix login", here: false, detail: "Opening PR · silk · starting", tip: "Fix login\nOpening PR · silk · card c2\nStarting" },
-    ],
-    waiting: [
-      { id: "c3", board: "/home/me/code/silk", title: "Leave real words alone", repo: "silk", here: false, tone: "ready", waited: "3d", detail: "PR ready", tip: "Leave real words alone\nPR ready · silk · card c3\nWaiting since Nov 29, 3d" },
-      { id: "c4", board: "/home/me/code/silk", title: "Flaky test", repo: "silk", here: false, tone: "wrong", waited: "4h", detail: "Failed · Tests failed", tip: "Flaky test\nFailed · silk · card c4\nTests failed\nWaiting since 16:30, 4h" },
-    ],
-    queued: 3,
-  });
+  const out = rows(view, now);
+  assert.deepEqual(out.running, [
+    { id: "c1", board: "b1", title: "Publish Alice", repo: "topiary", here: false, tip: "Publish Alice\nAgent review · topiary · card c1\nStarted 20:38, 22m ago · bash" },
+    { id: "c2", board: "b2", title: "Fix login", repo: "silk", here: false, tip: "Fix login\nOpening PR · silk · card c2\nStarting" },
+  ]);
+  // The failed run comes before the PR that's only waiting on a click.
+  assert.deepEqual(out.waiting.map((r) => [r.id, r.repo, r.tone]), [["c4", "silk", "wrong"], ["c3", "silk", "ready"]]);
+  assert.equal(out.waiting[0].tip, "Flaky test\nFailed · silk · card c4\nTests failed\nWaiting since 16:30, 4h");
+  assert.equal(out.queued, 3);
+});
+
+test("waiting cards run most urgent first, then the shown space's repository, then longest waiting", () => {
+  const card = (id, fields) => ({ id, repo: "/srv/code/silk", title: id, status: "review", reviewSince: "2026-12-02T12:00:00Z", ...fields });
+  const view = { waiting: [
+    card("agent-approved", { reviewAction: "agent_approved" }),
+    card("ci-new", { prChecks: "failing", reviewSince: "2026-12-02T20:00:00Z" }),
+    card("failed", { status: "failed", reviewSince: null, updatedAt: "2026-12-02T20:30:00Z" }),
+    card("ci-old", { prChecks: "failing" }),
+    card("ci-here", { prChecks: "failing", repo: "/srv/code/topiary", reviewSince: "2026-12-02T20:00:00Z" }),
+    card("your-review", {}),
+  ] };
+  const order = (space) => rows(view, now, spaceRepos(space)).waiting.map((r) => r.id);
+  assert.deepEqual(order(undefined), ["failed", "ci-old", "ci-new", "ci-here", "your-review", "agent-approved"]);
+  assert.deepEqual(order({ name: "topiary" }), ["failed", "ci-here", "ci-old", "ci-new", "your-review", "agent-approved"]);
 });
 
 test("each waiting card names its step: broken, only your click left, or your judgement", () => {
@@ -57,15 +70,6 @@ test("ages read minutes, hours, then days", () => {
   assert.equal(age("2026-12-02T15:00:00Z", now), "6h");
   assert.equal(age("2026-11-25T21:00:00Z", now), "7d");
   assert.equal(age(undefined, now), "");
-});
-
-test("waiting cards group by repository, the shown space's first, then the one whose card comes first", () => {
-  const card = (id, repo) => ({ id, repo, title: id, status: "review" });
-  const view = { waiting: [card("a", "/srv/code/topiary"), card("b", "/srv/code/silk"), card("c", "/srv/code/topiary"), card("d", "/srv/code/silk")] };
-  const order = (space, cwds) => groups(rows(view, now, spaceRepos(space, cwds)).waiting).map((g) => `${g.repo}:${g.rows.map((r) => r.id).join("")}`);
-  assert.deepEqual(order({ name: "api" }, ["/Users/me/code/silk/.worktrees/fix", null]), ["silk:bd", "topiary:ac"]);
-  assert.deepEqual(order({ name: "notes" }, ["/Users/me/notes"]), ["topiary:ac", "silk:bd"]);
-  assert.deepEqual(order(undefined), ["topiary:ac", "silk:bd"]);
 });
 
 test("arrivals are the cards that weren't waiting last time, and none on the first poll", () => {
