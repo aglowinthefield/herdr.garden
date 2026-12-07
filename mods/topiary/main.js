@@ -74,7 +74,7 @@ export default class Topiary extends View {
       return;
     }
     for (const r of fresh) {
-      notify({ title: r.title, body: [r.repo, r.detail || "Your turn"].join(" · "), action: { name: `topiary.open ${r.board} ${r.id}` } });
+      notify({ title: r.title, body: [r.repo, r.detail].join(" · "), action: { name: `topiary.open ${r.board} ${r.id}` } });
     }
   }
 
@@ -107,7 +107,7 @@ export default class Topiary extends View {
       .child(h_flex().gap(9).items_center()
         .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(r.title))
         .child(mark))
-      .when(Boolean(r.detail), (el) => el.child(div().truncate().text_size(11).text_color(r.failed ? t.blocked : t.dim).child(r.detail)));
+      .when(Boolean(r.detail), (el) => el.child(div().truncate().text_size(11).text_color(r.tone === "wrong" ? t.blocked : t.dim).child(r.detail)));
 
     // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
     // A GROW.size window onto the sheet, scaled down so one art pixel is one layout pixel.
@@ -122,7 +122,10 @@ export default class Topiary extends View {
           .left(-((at % columns) * cell + gutter) * k)
           .top(-(Math.floor(at / columns) * cell + gutter) * k));
     };
-    const dot = () => div().size(7).mx(3).flex_none().rounded(4).bg(t.blocked);
+    // Red when something broke, green when only your click is left, hollow when it needs your judgement.
+    const dot = (tone) => tone === "you"
+      ? div().size(7).mx(3).flex_none().rounded(4).border_1().border_color(t.dim)
+      : div().size(7).mx(3).flex_none().rounded(4).bg(tone === "ready" ? t.done : t.blocked);
 
     const chevron = (open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim);
     const fold = div().id("tp-fold").flex_1().flex().justify_end()
@@ -152,7 +155,7 @@ export default class Topiary extends View {
     };
     const waited = (r) => h_flex().flex_none().gap(6).items_center()
       .child(div().text_size(11).text_color(t.dim).child(r.waited))
-      .child(dot());
+      .child(dot(r.tone));
 
     const list = [
       header("Running", running.length, t.working),

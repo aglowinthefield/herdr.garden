@@ -2,8 +2,6 @@
 // Which cards count as running or waiting is Topiary's rule; this only lays them out.
 
 const KINDS = { run: "Run", review: "Agent review", draft: "PR draft", pr: "Opening PR" };
-// Under "Needs you", a Review card goes without saying; only a failed or interrupted one needs a word.
-const STEPS = { review: "", failed: "Failed", interrupted: "Interrupted" };
 
 export const repoName = (repo) => String(repo ?? "").split(/[\\/]/).filter(Boolean).at(-1) ?? "";
 
@@ -32,8 +30,27 @@ export function age(since, now) {
   return minutes < 1440 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 1440)}d`;
 }
 
-// What a Review card asks of you, in Topiary's words (reviewActionLabels in its shared/card-state.ts).
-const ACTIONS = { pr_ready: "PR ready", accept_findings: "Accept findings", agent_approved: "Agent approved", needs_you: "Your review" };
+// What a waiting card asks of you, in Topiary's words (reviewActionLabels in its shared/card-state.ts), and its tone:
+// `wrong` when something broke, `ready` when only your click is left, `you` when it needs your judgement.
+const ACTIONS = {
+  pr_ready: ["PR ready", "ready"],
+  accept_findings: ["Accept findings", "ready"],
+  agent_approved: ["Agent approved", "ready"],
+  needs_you: ["Needs you", "you"],
+  changes_requested: ["Changes requested", "wrong"],
+  review_stopped: ["Review stopped", "wrong"],
+};
+
+// A Review card has no action while its PR's checks fail or the PR was closed; Topiary still counts it as yours.
+export function step(c) {
+  if (c.status === "failed") return ["Failed", "wrong"];
+  if (c.status === "interrupted") return ["Interrupted", "wrong"];
+  if (c.status !== "review") return [c.status, "you"];
+  if (ACTIONS[c.reviewAction]) return ACTIONS[c.reviewAction];
+  if (c.prState === "CLOSED") return ["PR closed", "wrong"];
+  if (c.prChecks === "failing") return ["CI failing", "wrong"];
+  return ["Your review", "you"];
+}
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // A local time for a tooltip: "14:05" today, "Nov 11" before.
@@ -72,23 +89,26 @@ export function rows(view, now, here = new Set()) {
       w.startedAt ? `Started ${when(w.startedAt, now)}, ${elapsed(w.startedAt, now)} ago · ${w.tool || "starting"}` : "Starting",
     ].join("\n"),
   }));
-  const waiting = (view?.waiting ?? []).map((c) => ({
-    id: c.id,
-    board: c.repo,
-    title: c.title,
-    repo: repoName(c.repo),
-    here: here.has(repoName(c.repo)),
-    failed: c.status === "failed",
-    // A Review card has waited since it reached Review; a failed or interrupted one since it last changed.
-    waited: age(c.reviewSince ?? c.updatedAt, now),
-    detail: [STEPS[c.status] ?? c.status, c.status === "failed" ? c.failureSummary : ""].filter(Boolean).join(" · "),
-    tip: [
-      c.title,
-      [c.status === "review" ? ACTIONS[c.reviewAction] ?? "Your review" : STEPS[c.status] ?? c.status, repoName(c.repo), `card ${c.id.slice(0, 8)}`].join(" · "),
-      c.status === "failed" && c.failureSummary,
-      `Waiting since ${when(c.reviewSince ?? c.updatedAt, now)}, ${age(c.reviewSince ?? c.updatedAt, now)}`,
-    ].filter(Boolean).join("\n"),
-  }));
+  const waiting = (view?.waiting ?? []).map((c) => {
+    const [label, tone] = step(c);
+    return {
+      id: c.id,
+      board: c.repo,
+      title: c.title,
+      repo: repoName(c.repo),
+      here: here.has(repoName(c.repo)),
+      tone,
+      // A Review card has waited since it reached Review; a failed or interrupted one since it last changed.
+      waited: age(c.reviewSince ?? c.updatedAt, now),
+      detail: [label, c.status === "failed" ? c.failureSummary : ""].filter(Boolean).join(" · "),
+      tip: [
+        c.title,
+        [label, repoName(c.repo), `card ${c.id.slice(0, 8)}`].join(" · "),
+        c.status === "failed" && c.failureSummary,
+        `Waiting since ${when(c.reviewSince ?? c.updatedAt, now)}, ${age(c.reviewSince ?? c.updatedAt, now)}`,
+      ].filter(Boolean).join("\n"),
+    };
+  });
   return { running: hereFirst(running), waiting, queued: view?.queued?.total ?? 0 };
 }
 
