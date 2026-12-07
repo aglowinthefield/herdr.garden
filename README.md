@@ -26,7 +26,7 @@ Herdr replaces its shipped layouts on every start, so the mods below can't live 
 ./install.sh layout mine
 ```
 
-Switch to it with `ctrl-shift-l`. After a Herdr update, run it again to follow the new layout. It overwrites that layout's file, so make your own edits in a separate clone. If Herdr's layout no longer has a block the script adds beside, it stops and changes nothing. Install the mods you want first; a block for a mod you haven't installed shows nothing. Herdr's layout already keeps **+** next to the last tab, so you don't need [Tab plus](#tab-plus) with it.
+Pick it from Herdr's layout switcher. After a Herdr update, run it again to follow the new layout. It overwrites that layout's file, so make your own edits in a separate clone. If Herdr's layout no longer has a block the script adds beside, it stops and changes nothing. Install the mods you want first; a block for a mod you haven't installed shows nothing. Herdr's layout already keeps **+** next to the last tab, so you don't need [Tab plus](#tab-plus) with it.
 
 ## Themes
 

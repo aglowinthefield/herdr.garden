@@ -62,7 +62,7 @@ case $module in
     [ "$1" != main ] || { echo "main is Herdr's own layout; pick another name" >&2; exit 1; }
     [ -f "$home/layouts/main.json" ] || { echo "Open Herdr once to install its layouts: $home/layouts/main.json" >&2; exit 1; }
     node "$here/scripts/build-layout.mjs" "$home" "$1"
-    echo "built layout $1; switch to it with ctrl-shift-l"
+    echo "built layout $1; pick it from the layout switcher"
     ;;
   -h|--help) usage ;;
   *)
