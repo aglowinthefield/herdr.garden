@@ -111,14 +111,16 @@ export default class Topiary extends View {
 
     // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
     // A GROW.size window onto the sheet, scaled down so one art pixel is one layout pixel.
-    const grow = () => {
+    // Each card starts at its own frame, from its id, so the marks don't grow in step and stay put when the list reorders.
+    const grow = (r) => {
       const k = 1 / GROW.scale;
       const { cell, gutter, columns } = GROW;
+      const at = (this.frame + [...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)) % GROW.frames;
       return div().size(GROW.size).flex_none().relative().overflow_hidden()
         .child(image(`mods/topiary/grow-${light(t.chrome) ? "light" : "dark"}.png`)
           .absolute().w(columns * cell * k).h(columns * cell * k)
-          .left(-((this.frame % columns) * cell + gutter) * k)
-          .top(-(Math.floor(this.frame / columns) * cell + gutter) * k));
+          .left(-((at % columns) * cell + gutter) * k)
+          .top(-(Math.floor(at / columns) * cell + gutter) * k));
     };
     const dot = () => div().size(7).mx(3).flex_none().rounded(4).bg(t.blocked);
 
@@ -154,7 +156,7 @@ export default class Topiary extends View {
 
     const list = [
       header("Running", running.length, t.working),
-      ...running.map((r) => row(r, grow())),
+      ...running.map((r) => row(r, grow(r))),
       header("Needs you", waiting.length, t.blocked, fold),
       ...(this.folded ? [] : groups(waiting).flatMap((g) => [
         group(g),
