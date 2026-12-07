@@ -90,6 +90,7 @@ export function rows(view, now, here = new Set()) {
       title: c.title,
       repo: repoName(c.repo),
       here: here.has(repoName(c.repo)),
+      label,
       tone,
       // A Review card has waited since it reached Review; a failed or interrupted one since it last changed.
       severity: severity(label),

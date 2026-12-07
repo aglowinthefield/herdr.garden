@@ -30,7 +30,7 @@ test("rows lay out running work and cards waiting for you", () => {
     { id: "c2", board: "b2", title: "Fix login", repo: "silk", here: false, tip: "Fix login\nOpening PR · silk · card c2\nStarting" },
   ]);
   // The failed run comes before the PR that's only waiting on a click.
-  assert.deepEqual(out.waiting.map((r) => [r.id, r.repo, r.tone]), [["c4", "silk", "wrong"], ["c3", "silk", "ready"]]);
+  assert.deepEqual(out.waiting.map((r) => [r.id, r.repo, r.label, r.tone]), [["c4", "silk", "Failed", "wrong"], ["c3", "silk", "PR ready", "ready"]]);
   assert.equal(out.waiting[0].tip, "Flaky test\nFailed · silk · card c4\nTests failed\nWaiting since 16:30, 4h");
   assert.equal(out.queued, 3);
 });

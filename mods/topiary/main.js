@@ -14,6 +14,15 @@ const TOASTS = 3;
 // The system's UI font (San Francisco on a Mac), so the list reads like the rest of the OS.
 const FONT = ".AppleSystemUIFont";
 
+const MARKS = {
+  "Failed": ["circle-x", "blocked"],
+  "CI failing": ["triangle-alert", "blocked"],
+  "Changes requested": ["message-square-warning", "working"],
+  "Review stopped": ["hand", "blocked"],
+  "Interrupted": ["unplug", "blocked"],
+  "PR closed": ["git-pull-request-closed", "blocked"],
+};
+
 const light = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b > 128;
@@ -123,10 +132,13 @@ export default class Topiary extends View {
           .left(-((at % columns) * cell + gutter) * k)
           .top(-(Math.floor(at / columns) * cell + gutter) * k));
     };
-    // Red cross when something broke, green check when only your click is left, hollow ring when it needs your judgement.
-    const mark = (tone) => tone === "you"
-      ? div().size(9).rounded(5).border_1().border_color(t.dim)
-      : svg(`mods/workspace-chrome/${tone === "ready" ? "check" : "x"}.svg`).size(13).text_color(tone === "ready" ? t.done : t.blocked);
+    // A shape for each way a card can be stuck, so a glance says which. Red is broken, yellow is a reviewer waiting on edits.
+    // Any other broken step gets the cross, a card that needs your judgement a ring, and one that needs only your click a check.
+    const mark = ({ label, tone }) => {
+      const [icon, color] = MARKS[label] ?? (tone === "wrong" ? ["circle-x", "blocked"] : [tone === "ready" ? "check" : null, "done"]);
+      if (!icon) return div().size(9).rounded(5).border_1().border_color(t.dim);
+      return svg(icon === "check" ? "mods/workspace-chrome/check.svg" : `mods/topiary/${icon}.svg`).size(13).text_color(t[color]);
+    };
 
     const chevron = (open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim);
     const fold = div().id("tp-fold").flex_1().flex().justify_end()
@@ -142,7 +154,7 @@ export default class Topiary extends View {
       header("Running", running.length, t.working),
       ...running.map((r) => row(r, grow(r))),
       header("Needs you", waiting.length, t.blocked, fold),
-      ...(this.folded ? [] : waiting.map((r) => row(r, mark(r.tone)))),
+      ...(this.folded ? [] : waiting.map((r) => row(r, mark(r)))),
     ];
 
     const status = this.error
