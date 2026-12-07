@@ -21,6 +21,9 @@ const MARKS = {
   "Review stopped": ["hand", "blocked"],
   "Interrupted": ["unplug", "blocked"],
   "PR closed": ["git-pull-request-closed", "blocked"],
+  "Accept findings": ["list-checks", "done"],
+  "PR ready": ["git-merge", "done"],
+  "Agent approved": ["circle-check", "done"],
 };
 
 const light = (hex) => {
@@ -132,8 +135,8 @@ export default class Topiary extends View {
           .left(-((at % columns) * cell + gutter) * k)
           .top(-(Math.floor(at / columns) * cell + gutter) * k));
     };
-    // A shape for each way a card can be stuck, so a glance says which. Red is broken, yellow is a reviewer waiting on edits.
-    // Any other broken step gets the cross, a card that needs your judgement a ring, and one that needs only your click a check.
+    // A shape for each way a card can be stuck, so a glance says which. Red is broken, yellow is a reviewer waiting on edits, blue is only your click left.
+    // An unlisted broken step gets the cross, an unlisted one needing only your click a check, and one needing your judgement a ring.
     const mark = ({ label, tone }) => {
       const [icon, color] = MARKS[label] ?? (tone === "wrong" ? ["circle-x", "blocked"] : [tone === "ready" ? "check" : null, "done"]);
       if (!icon) return div().size(9).rounded(5).border_1().border_color(t.dim);

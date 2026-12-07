@@ -35,19 +35,19 @@ test("rows lay out running work and cards waiting for you", () => {
   assert.equal(out.queued, 3);
 });
 
-test("waiting cards run most urgent first, then the shown space's repository, then longest waiting", () => {
+test("waiting cards run most urgent step first, then by repository, then longest waiting", () => {
   const card = (id, fields) => ({ id, repo: "/srv/code/silk", title: id, status: "review", reviewSince: "2026-12-02T12:00:00Z", ...fields });
   const view = { waiting: [
     card("agent-approved", { reviewAction: "agent_approved" }),
-    card("ci-new", { prChecks: "failing", reviewSince: "2026-12-02T20:00:00Z" }),
+    card("ci-silk-new", { prChecks: "failing", reviewSince: "2026-12-02T20:00:00Z" }),
     card("failed", { status: "failed", reviewSince: null, updatedAt: "2026-12-02T20:30:00Z" }),
-    card("ci-old", { prChecks: "failing" }),
-    card("ci-here", { prChecks: "failing", repo: "/srv/code/topiary", reviewSince: "2026-12-02T20:00:00Z" }),
+    card("ci-silk-old", { prChecks: "failing" }),
+    card("ci-api", { prChecks: "failing", repo: "/srv/code/api", reviewSince: "2026-12-02T20:00:00Z" }),
     card("your-review", {}),
+    card("changes", { reviewAction: "changes_requested" }),
   ] };
-  const order = (space) => rows(view, now, spaceRepos(space)).waiting.map((r) => r.id);
-  assert.deepEqual(order(undefined), ["failed", "ci-old", "ci-new", "ci-here", "your-review", "agent-approved"]);
-  assert.deepEqual(order({ name: "topiary" }), ["failed", "ci-here", "ci-old", "ci-new", "your-review", "agent-approved"]);
+  assert.deepEqual(rows(view, now).waiting.map((r) => r.id),
+    ["failed", "ci-api", "ci-silk-old", "ci-silk-new", "changes", "your-review", "agent-approved"]);
 });
 
 test("each waiting card names its step: broken, only your click left, or your judgement", () => {

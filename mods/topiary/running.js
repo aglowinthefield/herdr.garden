@@ -89,7 +89,6 @@ export function rows(view, now, here = new Set()) {
       board: c.repo,
       title: c.title,
       repo: repoName(c.repo),
-      here: here.has(repoName(c.repo)),
       label,
       tone,
       // A Review card has waited since it reached Review; a failed or interrupted one since it last changed.
@@ -103,8 +102,8 @@ export function rows(view, now, here = new Set()) {
       ].filter(Boolean).join("\n"),
     };
   });
-  // Most urgent first, then the shown space's repository, then whoever has waited longest.
-  waiting.sort((a, b) => a.severity - b.severity || b.here - a.here || a.since - b.since);
+  // Most urgent step first, then by repository, then whoever has waited longest. A step the list doesn't know sorts by name.
+  waiting.sort((a, b) => a.severity - b.severity || a.label.localeCompare(b.label) || a.repo.localeCompare(b.repo) || a.since - b.since);
   return { running: hereFirst(running), waiting, queued: view?.queued?.total ?? 0 };
 }
 
