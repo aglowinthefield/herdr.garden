@@ -1,9 +1,11 @@
 // Builds a personal layout from Herdr's shipped `main` layout plus this repo's blocks:
 // the Petdex pet above the sidebar footer, the Topiary right sidebar, and the 0 px
-// blocks for tab-names and blocked-badge. Run again after a Herdr update to follow upstream.
+// blocks for tab-names and blocked-badge. With space-tree installed, the spaces block shows
+// each space's agents under it and the agents block goes. Run again after a Herdr update
+// to follow upstream.
 //   node scripts/build-layout.mjs <home> <name>
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const find = (node, id) => {
@@ -14,7 +16,7 @@ const find = (node, id) => {
   }
 };
 
-export function buildLayout(main, version) {
+export function buildLayout(main, version, { spaceTree = false } = {}) {
   const layout = structuredClone(main);
   const need = (id) => find(layout, id) ?? (() => { throw new Error(`Herdr's main layout has no "${id}" block; its structure changed`); })();
   const block = (id, mod, size) => ({ id, type: "block", content: { mod }, size: { px: size } });
@@ -28,6 +30,13 @@ export function buildLayout(main, version) {
     children: [{ id: "topiary", type: "block", content: { mod: "topiary" } }],
   });
 
+  if (spaceTree) {
+    need("spaces").content = { mod: "space-tree", props: { part: "tree" } };
+    const lists = need("sidebar-lists");
+    need("agents");
+    lists.children = lists.children.filter((c) => c.id !== "agents");
+  }
+
   need("work-bottom").children.push(block("tab-names", "tab-names", 0), block("blocked-badge", "blocked-badge", 0));
 
   layout.cloned_from = { name: "main", ...(version && { version }) };
@@ -39,5 +48,6 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   let version;
   try { version = execFileSync("herdr-app", ["--version"], { encoding: "utf8" }).trim().split(" ").pop(); } catch {}
   const main = JSON.parse(readFileSync(join(home, "layouts/main.json"), "utf8"));
-  writeFileSync(join(home, "layouts", `${name}.json`), JSON.stringify(buildLayout(main, version), null, 2) + "\n");
+  const spaceTree = existsSync(join(home, "mods/space-tree/mod.json"));
+  writeFileSync(join(home, "layouts", `${name}.json`), JSON.stringify(buildLayout(main, version, { spaceTree }), null, 2) + "\n");
 }

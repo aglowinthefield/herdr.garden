@@ -7,6 +7,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Tab names](#tab-names): names tabs after what runs in them.
 - [Blocked badge](#blocked-badge): shows how many agents are blocked on the Dock icon.
 - [Tab plus](#tab-plus): puts the new-tab button next to the last tab.
+- [Space tree](#space-tree): lists each space's agents under it in the sidebar.
 - [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
 - [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
 
@@ -26,7 +27,7 @@ Herdr replaces its shipped layouts on every start, so the mods below can't live 
 ./install.sh layout mine
 ```
 
-Pick it from Herdr's layout switcher. After a Herdr update, run it again to follow the new layout. It overwrites that layout's file, so make your own edits in a separate clone. If Herdr's layout no longer has a block the script adds beside, it stops and changes nothing. Install the mods you want first; a block for a mod you haven't installed shows nothing. Herdr's layout already keeps **+** next to the last tab, so you don't need [Tab plus](#tab-plus) with it.
+Pick it from Herdr's layout switcher. After a Herdr update, run it again to follow the new layout. It overwrites that layout's file, so make your own edits in a separate clone. If Herdr's layout no longer has a block the script adds beside, it stops and changes nothing. Install the mods you want first; a block for a mod you haven't installed shows nothing. Herdr's layout already keeps **+** next to the last tab, so you don't need [Tab plus](#tab-plus) with it. With [Space tree](#space-tree) installed, the layout shows it in place of the spaces and agents lists.
 
 ## Themes
 
@@ -138,6 +139,17 @@ Moves the **+** button from the far edge of the tab bar to just after the last t
 In your personal layout, change the tabs block's `content.mod` from `tabs` to `tab-plus`. If you're using the shipped Herdr layout, [clone it first](#tab-names). Set it back to `tabs` to undo the change.
 
 The installer builds a separate copy from the tab bar in your installed Herdr app. Run it again after a Herdr update. If the patch no longer fits, it leaves your last installed copy in place.
+
+## Space tree
+
+Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, its spaces, and each space's agents under it. The heading counts the agents that need you. A space with several agents folds with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished.
+
+```sh
+./install.sh space-tree
+./install.sh layout mine
+```
+
+Like [Tab plus](#tab-plus), the installer builds its copy from the sidebar in your installed Herdr app, so run both commands again after a Herdr update. If the patch no longer fits, it leaves your last installed copy in place. To edit a layout by hand instead, set the spaces block's content to `{ "mod": "space-tree", "props": { "part": "tree" } }` and remove the agents block. To undo, run `./install.sh layout mine` after deleting `mods/space-tree` from Herdr's folder.
 
 ## Petdex pet
 

@@ -4,6 +4,7 @@
 #   ./install.sh themes nord dracula install some
 #   ./install.sh tab-names          install a mod from mods/
 #   ./install.sh tab-plus           customize the installed Herdr tab bar
+#   ./install.sh space-tree         list each space's agents under it in the sidebar
 #   ./install.sh petdex-pet <folder> import a local Petdex pet
 #   ./install.sh layout <name>      build a personal layout from Herdr's own with these mods
 set -eu
@@ -11,7 +12,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 
-usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 [ $# -ge 1 ] || usage 1
 module=$1; shift
@@ -52,6 +53,28 @@ case $module in
       mv "$stage" "$dest"
     fi
     echo "installed tab-plus"
+    ;;
+  space-tree)
+    [ $# -eq 0 ] || usage 1
+    source="$home/mods/sheet-side"
+    dest="$home/mods/space-tree"
+    files="$here/mods/space-tree"
+    [ -f "$source/main.js" ] || { echo "Open Herdr once to install its sidebar: $source" >&2; exit 1; }
+    if [ -e "$dest" ] && ! cmp -s "$files/mod.json" "$dest/mod.json"; then
+      echo "Another mod already uses $dest" >&2
+      exit 1
+    fi
+    stage=$(mktemp -d "$home/.space-tree.XXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    cp "$source"/*.js "$stage/"
+    if ! (cd "$stage" && patch -fs -F 0 -r reject -p0 < "$files/tree.patch"); then
+      echo "space-tree does not match this version of Herdr's sidebar; no mod files changed" >&2
+      exit 1
+    fi
+    cp "$files/mod.json" "$stage/"
+    mkdir -p "$dest"
+    for f in "$stage"/*; do mv "$f" "$dest/"; done
+    echo "installed space-tree"
     ;;
   petdex-pet)
     [ $# -eq 1 ] || usage 1
