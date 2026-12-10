@@ -60,7 +60,7 @@ case $module in
     [ $# -eq 0 ] || usage 1
     source="$home/mods/sheet-side"
     dest="$home/mods/space-tree"
-    files="$here/mods/space-tree"
+    files="$here/space-tree/mods/space-tree"
     [ -f "$source/main.js" ] || { echo "Open Herdr once to install its sidebar: $source" >&2; exit 1; }
     if [ -e "$dest" ] && ! cmp -s "$files/mod.json" "$dest/mod.json"; then
       echo "Another mod already uses $dest" >&2
@@ -69,7 +69,7 @@ case $module in
     stage=$(mktemp -d "$home/.space-tree.XXXXXX")
     trap 'rm -rf "$stage"' EXIT
     cp "$source"/*.js "$stage/"
-    if ! (cd "$stage" && patch -fs -F 0 -r reject -p0 < "$files/tree.patch"); then
+    if ! (cd "$stage" && patch -fs -F 0 -r reject -p0 < "$here/space-tree/tree.patch"); then
       echo "space-tree does not match this version of Herdr's sidebar; no mod files changed" >&2
       exit 1
     fi
@@ -130,7 +130,9 @@ PLIST
     ;;
   -h|--help) usage ;;
   *)
-    src="$here/mods/$module"
+    # A mod in the Herdr gallery lives in <name>/mods/<name>/; the rest in mods/.
+    src="$here/$module/mods/$module"
+    [ -d "$src" ] || src="$here/mods/$module"
     [ -d "$src" ] || { echo "unknown module: $module" >&2; usage 1; }
     mkdir -p "$home/mods/$module"
     for f in "$src"/*; do

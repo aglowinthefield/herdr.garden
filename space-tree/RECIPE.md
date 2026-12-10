@@ -1,0 +1,53 @@
+# Space tree
+
+Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, its spaces, and each space's agents under it. The heading counts the agents that need you, each space folds its agents away, and a layout option can shorten the **Needs you** badge to **!** so a long task title keeps its width.
+
+![The space tree with the Needs you badge and with the short ! badge](preview.png)
+
+## What you see
+
+- The sidebar's spaces block, in place of Herdr's separate spaces and agents lists. Everything Herdr's spaces list shows stays: the search row, machine groups, space colors or letters, git branch and ahead/behind tails, and drag to reorder.
+- The heading reads `Spaces`, then `N needs you` (one) or `N need you` (more) in the theme's `blocked` color when any agent is blocked. Beside **+**, a 26 px button with a chevrons icon collapses every space that has agents, or expands them all once none is open; its tooltip says Collapse all or Expand all.
+- A space with agents ends its row with an 11 px chevron (down when open, right when folded). Folded, a status glyph sits before it when one of its agents is blocked or done.
+- Under an open space, one 30 px row per agent, indented 32 px: the program's icon (15 px), the title, the time since its status last changed (`<1m`, `5m`, `3h`, `2d`), and a status mark. An agent's helpers sit under it at 52 px, 26 px tall, with tree lines. The tree drops the machine prefix from the title, since the machine header above already names it.
+- Status marks: a spinning 12 px ring in `working` for working; a 7 px dot in `done` for done; a 7 px ring with a 1.5 px border in `idle` (or `dim`) for idle. Blocked is an 18 px pill with 5 px corners, the `blocked` color at 15% behind 10.5 px semibold `blocked` text: `Needs you` with 6 px padding, or `!` with 4 px.
+- On the narrow rail, spaces show as Herdr draws them and agents don't appear.
+
+## How it behaves
+
+- Clicking an agent focuses its pane. Clicking a helper focuses its pane, or peeks at it when it has none. Hovering an agent swaps its time for a pin button (Pin to the top, Unpin).
+- The chevron on a space folds or opens its agents. Folds are kept across restarts, as is a person's choice to show or fold an agent's helpers. Until they choose, Herdr's Helpers option decides, and a helper that needs you always shows.
+- An agent seen for the first time takes the core's own `since` time, so one idle for days doesn't read `<1m`.
+- The layout option `needs_you` sets the blocked badge: `full` (Needs you, the default) or `short` (!). It shows under Settings > Look > Layout as **Needs you**, and changes apply at once.
+
+## Built from
+
+- Layout: the spaces block's content becomes `{ "mod": "space-tree", "props": { "part": "tree" } }`, and the agents block is removed from the sidebar lists. For the badge option, add it to the layout's `options`:
+  ```json
+  "needs_you": {
+    "kind": "choice", "label": "Needs you", "description": "How the space tree marks an agent that needs you.", "default": "full",
+    "choices": [{ "value": "full", "label": "Needs you" }, { "value": "short", "label": "!" }]
+  }
+  ```
+- `mods/space-tree/` is Herdr 0.1.21's sidebar mod (`sheet-side`) with `agents.js`, `main.js` and `spaces.js` changed; `menus.js` and `sidebar.js` are unchanged. `NOTICE` and `LICENSE` (Apache 2.0) cover the copy.
+  - `main.js`: the `tree` part builds both the space list and the agent list, asks the agent list for rows keyed by space, and draws the heading with the count and the fold-all button.
+  - `agents.js`: `rows(t, rail, bySpace)` returns a Map from space id to its agents' rows, with no headers or pins. `mark()` reads `layoutOptions().needs_you`.
+  - `spaces.js`: each space row takes its agents' rows under it and the fold chevron; folds live in the mod's `localStorage` as `tree.folded`.
+  - `chevrons-down-up.svg` and `chevrons-up-down.svg` for the fold-all button. Other icons come from the shipped `workspace-chrome` mod.
+- `herdr` functions: `agents`, `spaces`, `panes`, `terminals`, `layout`, `layoutOptions`, `shared`, `setShared`, `watchFolder`, and `run` for `pane.focus`, `terminal.peek`, `terminal.pin`, `space.new`, `space.select`, `space.move`, `layout.show`, `layout.hide`, `layout.resize`, `mod.open`, `app.settings` and `app.palette`.
+- Programs it runs, as Herdr's own sidebar does: `git rev-parse`, `git symbolic-ref` and `git rev-list` in each space's folder for the branch tail, and `hc machine ls` and `hc label` for machines and pins. It makes no network requests.
+
+## Watch out
+
+- The files are one build for Herdr 0.1.21. A later Herdr may change its sidebar; then build from the shipped `sheet-side` again with the changes above. herdr.garden's `./install.sh space-tree` does this from `tree.patch` and leaves the last working copy when the patch no longer fits.
+- One child per space row: the agents must hang inside the space's own element, or the list's scroll-to-active-space index goes wrong.
+- Read the helper folds from `localStorage` fresh on each draw. Several copies of the mod share the store, and one must not write over another's click.
+- `layoutOptions()` returns only keys the layout declares. Without the `needs_you` option, the badge always reads Needs you.
+
+## Done when
+
+- With two agents in one space, the sidebar shows the space once, with both agents under it, and no separate Agents list.
+- An agent turning blocked shows the Needs you pill on its row and `1 needs you` in the heading.
+- Setting Needs you to **!** under Settings > Look > Layout turns that pill into `!` without a reload.
+- Clicking a space's chevron hides its agents; with one of them blocked, the folded space shows the blocked glyph. Collapse all folds every space with agents.
+- `herdr-app check mods/space-tree` passes.

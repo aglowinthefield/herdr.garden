@@ -120,7 +120,15 @@ Or add the block to a layout file yourself:
 
 To see what it would do without renaming anything, give the block `"props": { "dry_run": true }`. It then writes its choices to the shared value `tab-names.preview`, in `~/.config/herdr-app/shared.json`.
 
-The naming rules are in `mods/tab-names/naming.js`. Run their tests with `node --test mods/tab-names/*.test.js`.
+The naming rules are in `tab-names/mods/tab-names/naming.js`. Run their tests with `node --test tab-names/*.test.js`.
+
+It's also in the [Herdr gallery](https://herdr.dev/mods). To add it from there, tell your agent in Herdr:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/aglowinthefield/herdr.garden/tree/main/tab-names
+```
+
+[`tab-names/RECIPE.md`](tab-names/RECIPE.md) describes the mod in full.
 
 ## Blocked badge
 
@@ -133,6 +141,14 @@ A mod that puts the number of blocked agents on Herdr's Dock icon, so you can se
 ```
 
 Like tab names, it has no view and runs in a 0 px block. Herdr adds the block to a personal layout by itself; on a shipped layout, clone it first (see [Tab names](#tab-names)).
+
+It's also in the [Herdr gallery](https://herdr.dev/mods). To add it from there, tell your agent in Herdr:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/aglowinthefield/herdr.garden/tree/main/blocked-badge
+```
+
+[`blocked-badge/RECIPE.md`](blocked-badge/RECIPE.md) describes the mod in full.
 
 ## Tab plus
 
@@ -152,12 +168,22 @@ The installer builds a separate copy from the tab bar in your installed Herdr ap
 
 Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, its spaces, and each space's agents under it. The heading counts the agents that need you. A space folds its agents with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished. The button beside **+** collapses or expands them all. To mark an agent that needs you with **!** instead of **Needs you**, set Needs you to **!** under Settings → Look → Layout.
 
+<img src="space-tree/preview.png" width="600" alt="The space tree with the Needs you badge and with the short ! badge">
+
 ```sh
 ./install.sh space-tree
 ./install.sh layout garden
 ```
 
 Like [Tab plus](#tab-plus), the installer builds its copy from the sidebar in your installed Herdr app, so run both commands again after a Herdr update, or let [autosync](#layout) do it. If the patch no longer fits, it leaves your last installed copy in place. To edit a layout by hand instead, set the spaces block's content to `{ "mod": "space-tree", "props": { "part": "tree" } }` and remove the agents block. To undo, run `./install.sh layout garden` after deleting `mods/space-tree` from Herdr's folder.
+
+It's also in the [Herdr gallery](https://herdr.dev/mods). To add it from there, tell your agent in Herdr:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/aglowinthefield/herdr.garden/tree/main/space-tree
+```
+
+The gallery copy is one build for Herdr 0.1.21; on a later Herdr, the installer above follows your version. [`space-tree/RECIPE.md`](space-tree/RECIPE.md) describes the mod in full, including the layout option.
 
 ## Petdex pet
 

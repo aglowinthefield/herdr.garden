@@ -23,13 +23,23 @@ function sides() {
   return Object.fromEntries(Object.entries(files).map(([name, f]) => [name, { old: f.old.join('\n') + '\n', new: f.new.join('\n') + '\n' }]));
 }
 
+test('the gallery copy holds every change in tree.patch', (t) => {
+  const copy = mkdtempSync(join(tmpdir(), 'space-tree-copy-'));
+  t.after(() => rmSync(copy, { recursive: true, force: true }));
+  for (const name of Object.keys(sides())) {
+    writeFileSync(join(copy, name), readFileSync(new URL(`./mods/space-tree/${name}`, import.meta.url)));
+  }
+  const undo = spawnSync('patch', ['-R', '--dry-run', '-fs', '-F', '0', '-p0', '-i', fileURLToPath(new URL('./tree.patch', import.meta.url))], { cwd: copy, encoding: 'utf8' });
+  assert.equal(undo.status, 0, `rebuild mods/space-tree from tree.patch: ${undo.stdout}${undo.stderr}`);
+});
+
 test('builds the tree from the shipped sidebar and keeps the last working copy on a mismatch', (t) => {
   const home = mkdtempSync(join(tmpdir(), 'space-tree-test-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const source = join(home, 'mods/sheet-side');
   const dest = join(home, 'mods/space-tree');
   mkdirSync(source, { recursive: true });
-  const install = () => spawnSync(fileURLToPath(new URL('../../install.sh', import.meta.url)), ['space-tree'], {
+  const install = () => spawnSync(fileURLToPath(new URL('../install.sh', import.meta.url)), ['space-tree'], {
     env: { ...process.env, HERDR_APP_HOME: home }, encoding: 'utf8',
   });
 

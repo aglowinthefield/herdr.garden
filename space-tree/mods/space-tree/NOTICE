@@ -1,0 +1,4 @@
+Space tree is a copy of the sidebar mod (sheet-side) that ships with Herdr, under the
+Apache License 2.0 in LICENSE. aglowinthefield changed agents.js, main.js and spaces.js so the
+spaces list shows each space's agents under it. The changes are tree.patch in
+https://github.com/aglowinthefield/herdr.garden/tree/main/space-tree

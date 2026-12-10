@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, nameForTab, taskFromTitle, truncate } from "./naming.js";
+import { decide, nameForTab, taskFromTitle, truncate } from "./mods/tab-names/naming.js";
 
 const shell = { name: "fish", shell: true, agent: false };
 const pi = { name: "pi", shell: false, agent: true };
