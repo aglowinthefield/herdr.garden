@@ -163,7 +163,7 @@ Like [Tab plus](#tab-plus), the installer builds its copy from the sidebar in yo
 
 A [Petdex](https://petdex.dev) pet that runs while the selected tab works, waits when it needs you, jumps when it's done, and idles otherwise.
 
-<img src="previews/petdex-pet.png" width="170" alt="Example pet in the Herdr sidebar: working on the left and blocked on the right">
+<img src="petdex-pet/preview.png?v=2" width="600" alt="Boba the otter in its idle, working, waiting and done poses, beside the Choose pet dialog with its search, size and animation controls">
 
 Install a pet from Petdex first, then give the installer the folder containing its `pet.json`. The importer needs Python 3 and ImageMagick 7.
 
