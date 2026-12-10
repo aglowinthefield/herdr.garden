@@ -32,6 +32,7 @@ test("adds the garden's blocks to Herdr's main layout and follows its next versi
     "root", "sidebar", "sidebar-lists", "petdex-pet", "sidebar-footer",
     "work", "tabs", "work-bottom", "tab-names", "blocked-badge", "right-sidebar", "topiary",
   ]);
+  assert.equal(out.title, "Garden");
   assert.equal(out.cloned_from.name, "main");
 
   const upstream = main();

@@ -21,10 +21,10 @@ The install script copies files into `~/.config/herdr-app`, or into `$HERDR_APP_
 
 ## Layout
 
-Herdr replaces its shipped layouts on every start, so the mods below can't live in them, and a copy made with `layout.clone` stays on the version you cloned. This builds a personal layout from the installed Herdr layout and adds the Petdex pet above the sidebar footer, the Topiary right sidebar, and the blocks for tab names and the blocked badge:
+Herdr replaces its shipped layouts on every start, so the mods below can't live in them, and a copy made with `layout.clone` stays on the version you cloned. This builds a personal layout called Garden from the installed Herdr layout and adds the Petdex pet above the sidebar footer, the Topiary right sidebar, and the blocks for tab names and the blocked badge:
 
 ```sh
-./install.sh layout mine
+./install.sh layout garden
 ```
 
 Pick it from Herdr's layout switcher. After a Herdr update, run it again to follow the new layout. It overwrites that layout's file, so make your own edits in a separate clone. If Herdr's layout no longer has a block the script adds beside, it stops and changes nothing. Install the mods you want first; a block for a mod you haven't installed shows nothing. Herdr's layout already keeps **+** next to the last tab, so you don't need [Tab plus](#tab-plus) with it. With [Space tree](#space-tree) installed, the layout shows it in place of the spaces and agents lists.
@@ -32,7 +32,7 @@ Pick it from Herdr's layout switcher. After a Herdr update, run it again to foll
 On macOS, the rebuild can happen on its own. Run this from a checkout you keep, because the job runs `install.sh` from there:
 
 ```sh
-./install.sh autosync mine
+./install.sh autosync garden
 ```
 
 A launchd job then rebuilds the layout, and Space tree if it's installed, whenever Herdr replaces its own layout. It writes only the files that changed, so Herdr doesn't reload anything when nothing did. If a rebuild fails, you get a notification, and the log is in `~/Library/Logs/herdr-garden-sync.log`. To stop it, run `launchctl bootout gui/$(id -u)/garden.herdr.sync` and delete `~/Library/LaunchAgents/garden.herdr.sync.plist`.
@@ -154,10 +154,10 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 
 ```sh
 ./install.sh space-tree
-./install.sh layout mine
+./install.sh layout garden
 ```
 
-Like [Tab plus](#tab-plus), the installer builds its copy from the sidebar in your installed Herdr app, so run both commands again after a Herdr update, or let [autosync](#layout) do it. If the patch no longer fits, it leaves your last installed copy in place. To edit a layout by hand instead, set the spaces block's content to `{ "mod": "space-tree", "props": { "part": "tree" } }` and remove the agents block. To undo, run `./install.sh layout mine` after deleting `mods/space-tree` from Herdr's folder.
+Like [Tab plus](#tab-plus), the installer builds its copy from the sidebar in your installed Herdr app, so run both commands again after a Herdr update, or let [autosync](#layout) do it. If the patch no longer fits, it leaves your last installed copy in place. To edit a layout by hand instead, set the spaces block's content to `{ "mod": "space-tree", "props": { "part": "tree" } }` and remove the agents block. To undo, run `./install.sh layout garden` after deleting `mods/space-tree` from Herdr's folder.
 
 ## Petdex pet
 

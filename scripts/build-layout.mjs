@@ -1,4 +1,4 @@
-// Builds a personal layout from Herdr's shipped `main` layout plus this repo's blocks:
+// Builds the Garden layout from Herdr's shipped `main` layout plus this repo's blocks:
 // the Petdex pet above the sidebar footer, the Topiary right sidebar, and the 0 px
 // blocks for tab-names and blocked-badge. With space-tree installed, the spaces block shows
 // each space's agents under it, the agents block goes, and a Needs you option can shorten that
@@ -47,6 +47,7 @@ export function buildLayout(main, version, { spaceTree = false } = {}) {
 
   need("work-bottom").children.push(block("tab-names", "tab-names", 0), block("blocked-badge", "blocked-badge", 0));
 
+  layout.title = "Garden";
   layout.cloned_from = { name: "main", ...(version && { version }) };
   return layout;
 }
