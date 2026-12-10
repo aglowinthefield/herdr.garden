@@ -71,7 +71,7 @@ case $module in
       echo "space-tree does not match this version of Herdr's sidebar; no mod files changed" >&2
       exit 1
     fi
-    cp "$files/mod.json" "$stage/"
+    cp "$files/mod.json" "$files"/*.svg "$stage/"
     mkdir -p "$dest"
     for f in "$stage"/*; do mv "$f" "$dest/"; done
     echo "installed space-tree"

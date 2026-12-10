@@ -107,6 +107,12 @@
  }
 --- main.js
 +++ main.js
+@@ -1,4 +1,4 @@
+-import { View, div, image } from "gpui-kit";
++import { View, div, image, svg } from "gpui-kit";
+ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
+ import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
+ import { AgentList, groupedBySpace } from "./agents.js";
 @@ -12,10 +12,12 @@
      if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
      this.part = options?.part ?? "spaces";
@@ -122,21 +128,36 @@
        this.agents = new AgentList(cx, persist);
      }
    }
-@@ -63,6 +65,13 @@
+@@ -63,6 +65,28 @@
        .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
    }
  
-+  // "Spaces 3 need you": the tree has no agents heading to say it.
++  // "Spaces 3 need you": the tree has no agents heading to say it. Then, beside +, one
++  // button that folds every space with several agents, or opens them all once none is open.
 +  treeTitle(t) {
 +    const needs = agents().filter(a => a.status === "blocked").length;
-+    return h_flex().gap(6).items_center().child("Spaces")
-+      .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
++    const folded = this.spaces.treeFolded;
++    const foldable = [...(this.spaces.agentRows ?? [])].filter(([, rows]) => rows.length > 1).map(([id]) => id);
++    const open = foldable.some(id => !folded.has(id));
++    return h_flex().flex_1().gap(6).items_center().child("Spaces")
++      .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)))
++      .child(div().flex_1())
++      .when(foldable.length > 0, el => el.child(h_flex().id("sheet-tree-fold").size(26).flex_none().items_center().justify_center().rounded(7)
++        .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
++        .tooltip(open ? "Collapse all" : "Expand all")
++        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
++        .on_click((_e, cx) => {
++          for (const id of foldable) open ? folded.add(id) : folded.delete(id);
++          this.spaces.save("tree.folded", [...folded]);
++          cx.notify();
++        })
++        .child(svg(`mods/space-tree/chevrons-${open ? "down-up" : "up-down"}.svg`).size(15).flex_none())));
 +  }
 +
    heading(t, title) {
      return h_flex().h(30).flex_none().px(8).items_center().justify_between()
        .text_size(11.5).font_medium().text_color(t.dim).child(title);
-@@ -102,6 +111,8 @@
+@@ -102,6 +126,8 @@
    spaceList(t, narrow, mac, width) {
      const searchRow = mac && !narrow && !window()?.fullscreen;
      const allSpaces = spaces();
@@ -145,7 +166,7 @@
      const spaceRows = this.spaces.rows(t, narrow, allSpaces);
      const active = allSpaces.find(s => s.active)?.id;
      if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
-@@ -115,7 +126,7 @@
+@@ -115,7 +141,7 @@
          if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
        })
        .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))

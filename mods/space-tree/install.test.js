@@ -14,7 +14,8 @@ function sides() {
   for (const line of patch.split('\n')) {
     if (line.startsWith('+++ ')) { file = files[line.slice(4).trim()] = { old: [], new: [] }; continue; }
     if (!file || line.startsWith('--- ')) continue;
-    if (line.startsWith('@@')) { file.old.push('// between hunks'); file.new.push('// between hunks'); continue; }
+    // A hunk at a file's first line must stay there: patch matches it only at the start.
+    if (line.startsWith('@@')) { if (file.old.length) { file.old.push('// between hunks'); file.new.push('// between hunks'); } continue; }
     const body = line.slice(1);
     if (line[0] === ' ' || line[0] === '-') file.old.push(body);
     if (line[0] === ' ' || line[0] === '+') file.new.push(body);
@@ -45,6 +46,7 @@ test('builds the tree from the shipped sidebar and keeps the last working copy o
   }
   assert.equal(readFileSync(join(dest, 'menus.js'), 'utf8'), '// menus\n');
   assert.match(readFileSync(join(dest, 'mod.json'), 'utf8'), /"Space tree"/);
+  for (const icon of ['chevrons-down-up.svg', 'chevrons-up-down.svg']) assert.match(readFileSync(join(dest, icon), 'utf8'), /<svg/);
 
   writeFileSync(join(source, 'main.js'), files['main.js'].old.replace('this.part === "agents"', 'this.part === "list"'));
   const mismatch = install();
