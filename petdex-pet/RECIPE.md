@@ -2,7 +2,7 @@
 
 An animated pet from [Petdex](https://petdex.dev) sits in the sidebar above its footer and acts out what the selected tab is doing: it runs while an agent works, waits when one needs you, jumps when one finishes, and idles otherwise. Click it to pick another installed pet, resize it, or turn the animation off.
 
-![Boba the otter in four poses, beside the Choose pet dialog](preview.png)
+![Frieren in four poses, beside the Choose pet dialog](preview.png)
 
 ## What you see
 
