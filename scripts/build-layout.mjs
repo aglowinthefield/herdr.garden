@@ -49,5 +49,8 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   try { version = execFileSync("herdr-app", ["--version"], { encoding: "utf8" }).trim().split(" ").pop(); } catch {}
   const main = JSON.parse(readFileSync(join(home, "layouts/main.json"), "utf8"));
   const spaceTree = existsSync(join(home, "mods/space-tree/mod.json"));
-  writeFileSync(join(home, "layouts", `${name}.json`), JSON.stringify(buildLayout(main, version, { spaceTree }), null, 2) + "\n");
+  const file = join(home, "layouts", `${name}.json`);
+  const out = JSON.stringify(buildLayout(main, version, { spaceTree }), null, 2) + "\n";
+  // Unchanged, leave it alone: Herdr reloads the layout on every write.
+  if (!existsSync(file) || readFileSync(file, "utf8") !== out) writeFileSync(file, out);
 }

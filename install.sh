@@ -7,12 +7,14 @@
 #   ./install.sh space-tree         list each space's agents under it in the sidebar
 #   ./install.sh petdex-pet <folder> import a local Petdex pet
 #   ./install.sh layout <name>      build a personal layout from Herdr's own with these mods
+#   ./install.sh sync <name>        rebuild space-tree (if installed) and the layout; write only what changed
+#   ./install.sh autosync <name>    on macOS, sync whenever Herdr replaces its own layout
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 [ $# -ge 1 ] || usage 1
 module=$1; shift
@@ -73,7 +75,8 @@ case $module in
     fi
     cp "$files/mod.json" "$files"/*.svg "$stage/"
     mkdir -p "$dest"
-    for f in "$stage"/*; do mv "$f" "$dest/"; done
+    # Only changed files: Herdr reloads a mod on every write.
+    for f in "$stage"/*; do cmp -s "$f" "$dest/${f##*/}" || mv "$f" "$dest/"; done
     echo "installed space-tree"
     ;;
   petdex-pet)
@@ -86,6 +89,43 @@ case $module in
     [ -f "$home/layouts/main.json" ] || { echo "Open Herdr once to install its layouts: $home/layouts/main.json" >&2; exit 1; }
     node "$here/scripts/build-layout.mjs" "$home" "$1"
     echo "built layout $1; pick it from the layout switcher"
+    ;;
+  sync)
+    [ $# -eq 1 ] || usage 1
+    failed=0
+    if [ -d "$home/mods/space-tree" ]; then "$0" space-tree || failed=1; fi
+    "$0" layout "$1" || failed=1
+    if [ $failed -ne 0 ] && command -v osascript >/dev/null; then
+      osascript -e 'display notification "Run ./install.sh sync to see why." with title "herdr.garden sync failed"'
+    fi
+    exit $failed
+    ;;
+  autosync)
+    [ $# -eq 1 ] || usage 1
+    [ "$(uname)" = Darwin ] || { echo "autosync uses launchd, so it runs on macOS only" >&2; exit 1; }
+    label=garden.herdr.sync
+    plist="$HOME/Library/LaunchAgents/$label.plist"
+    log="$HOME/Library/Logs/herdr-garden-sync.log"
+    # launchd starts jobs with a bare PATH: keep the folders holding node and herdr-app.
+    path="$(dirname "$(command -v node)"):$(dirname "$(command -v herdr-app)"):/usr/bin:/bin"
+    mkdir -p "$(dirname "$plist")"
+    cat > "$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array><string>$here/install.sh</string><string>sync</string><string>$1</string></array>
+  <key>EnvironmentVariables</key><dict><key>HERDR_APP_HOME</key><string>$home</string><key>PATH</key><string>$path</string></dict>
+  <key>WatchPaths</key><array><string>$home/layouts/main.json</string></array>
+  <key>StandardOutPath</key><string>$log</string>
+  <key>StandardErrorPath</key><string>$log</string>
+</dict>
+</plist>
+PLIST
+    launchctl bootout "gui/$(id -u)" "$plist" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$plist"
+    echo "syncing layout $1 whenever Herdr replaces its own; log: $log"
     ;;
   -h|--help) usage ;;
   *)

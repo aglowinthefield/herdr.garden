@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -64,4 +64,26 @@ test("with space-tree installed, the spaces block shows the tree and the agents 
   assert.equal(built.status, 0, built.stderr);
   const lists = JSON.parse(readFileSync(join(home, "layouts/mine.json"), "utf8")).children[0].children[0];
   assert.deepEqual(lists.children, [{ id: "spaces", type: "block", content: { mod: "space-tree", props: { part: "tree" } } }]);
+});
+
+test("sync rebuilds the layout and leaves an unchanged one untouched", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "layout-test-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, "layouts"));
+  writeFileSync(join(home, "layouts/main.json"), JSON.stringify(main()));
+  const sync = () => spawnSync(installer, ["sync", "mine"], { env: { ...process.env, HERDR_APP_HOME: home }, encoding: "utf8" });
+  const file = join(home, "layouts/mine.json");
+
+  assert.equal(sync().status, 0);
+  const built = statSync(file).mtimeMs;
+  utimesSync(file, new Date(built - 60000), new Date(built - 60000));
+  const before = statSync(file).mtimeMs;
+  assert.equal(sync().status, 0);
+  assert.equal(statSync(file).mtimeMs, before);
+
+  const upstream = main();
+  upstream.background = "canvas";
+  writeFileSync(join(home, "layouts/main.json"), JSON.stringify(upstream));
+  assert.equal(sync().status, 0);
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).background, "canvas");
 });
