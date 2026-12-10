@@ -48,7 +48,7 @@ test("adds the garden's blocks to Herdr's main layout and follows its next versi
   assert.equal(spawnSync(installer, ["layout", "main"], { env: { ...process.env, HERDR_APP_HOME: home }, encoding: "utf8" }).status, 1);
 });
 
-test("with space-tree installed, the spaces block shows the tree and the agents block goes", (t) => {
+test("with space-tree installed, the spaces block shows the tree, the agents block goes, and a Needs you option joins Herdr's", (t) => {
   const home = mkdtempSync(join(tmpdir(), "layout-test-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(join(home, "layouts"));
@@ -59,10 +59,14 @@ test("with space-tree installed, the spaces block shows the tree and the agents 
     { id: "spaces", type: "block", content: { mod: "sheet-side", props: { part: "spaces" } } },
     { id: "agents", type: "block", content: { mod: "sheet-side", props: { part: "agents" } } },
   ];
+  layout.options = { helpers: { kind: "choice", default: "show" } };
   writeFileSync(join(home, "layouts/main.json"), JSON.stringify(layout));
   const built = spawnSync(installer, ["layout", "mine"], { env: { ...process.env, HERDR_APP_HOME: home }, encoding: "utf8" });
   assert.equal(built.status, 0, built.stderr);
-  const lists = JSON.parse(readFileSync(join(home, "layouts/mine.json"), "utf8")).children[0].children[0];
+  const out = JSON.parse(readFileSync(join(home, "layouts/mine.json"), "utf8"));
+  assert.deepEqual(Object.keys(out.options), ["helpers", "needs_you"]);
+  assert.deepEqual(out.options.needs_you.choices.map((c) => c.label), ["Needs you", "!"]);
+  const lists = out.children[0].children[0];
   assert.deepEqual(lists.children, [{ id: "spaces", type: "block", content: { mod: "space-tree", props: { part: "tree" } } }]);
 });
 

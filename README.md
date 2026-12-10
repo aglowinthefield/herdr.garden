@@ -150,7 +150,7 @@ The installer builds a separate copy from the tab bar in your installed Herdr ap
 
 ## Space tree
 
-Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, its spaces, and each space's agents under it. The heading counts the agents that need you. A space folds its agents with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished. The button beside **+** collapses or expands them all.
+Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, its spaces, and each space's agents under it. The heading counts the agents that need you. A space folds its agents with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished. The button beside **+** collapses or expands them all. To mark an agent that needs you with **!** instead of **Needs you**, set Needs you to **!** under Settings → Look → Layout.
 
 ```sh
 ./install.sh space-tree

@@ -1,7 +1,8 @@
 // Builds a personal layout from Herdr's shipped `main` layout plus this repo's blocks:
 // the Petdex pet above the sidebar footer, the Topiary right sidebar, and the 0 px
 // blocks for tab-names and blocked-badge. With space-tree installed, the spaces block shows
-// each space's agents under it and the agents block goes. Run again after a Herdr update
+// each space's agents under it, the agents block goes, and a Needs you option can shorten that
+// badge to !. Run again after a Herdr update
 // to follow upstream.
 //   node scripts/build-layout.mjs <home> <name>
 import { execFileSync } from "node:child_process";
@@ -35,6 +36,13 @@ export function buildLayout(main, version, { spaceTree = false } = {}) {
     const lists = need("sidebar-lists");
     need("agents");
     lists.children = lists.children.filter((c) => c.id !== "agents");
+    layout.options = {
+      ...layout.options,
+      needs_you: {
+        kind: "choice", label: "Needs you", description: "How the space tree marks an agent that needs you.", default: "full",
+        choices: [{ value: "full", label: "Needs you" }, { value: "short", label: "!" }],
+      },
+    };
   }
 
   need("work-bottom").children.push(block("tab-names", "tab-names", 0), block("blocked-badge", "blocked-badge", 0));
