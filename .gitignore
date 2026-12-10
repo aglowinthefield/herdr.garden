@@ -1,5 +1,5 @@
 .worktrees/
 __pycache__/
 # written by `herdr-app check`
-mods/*/gpui-kit.d.ts
-mods/*/jsconfig.json
+gpui-kit.d.ts
+jsconfig.json

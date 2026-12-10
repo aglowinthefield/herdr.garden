@@ -172,6 +172,14 @@ npx petdex install boba
 ./install.sh petdex-pet ~/.petdex/pets/boba
 ```
 
+It's also in the [Herdr gallery](https://herdr.dev/mods). To add it from there, tell your agent in Herdr:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/aglowinthefield/herdr.garden/tree/main/petdex-pet
+```
+
+Then click the pet block, or run **Choose Petdex pet**, to pick a pet. [`petdex-pet/RECIPE.md`](petdex-pet/RECIPE.md) describes the mod in full.
+
 To switch pets, click the pet in the sidebar or run **Choose Petdex pet** from Herdr's command palette. Search by name, then click a result or use the arrow keys and Enter. Herdr remembers your choice.
 
 The picker finds pets in `~/.petdex/pets/` and `~/.codex/pets/` (or `$CODEX_HOME/pets/`). The importer reads standard 1536×1872 and 1536×2288 PNG or WebP sheets. To start with a pet stored elsewhere, pass its folder to the installer.

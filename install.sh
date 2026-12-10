@@ -81,7 +81,7 @@ case $module in
     ;;
   petdex-pet)
     [ $# -eq 1 ] || usage 1
-    python3 "$here/mods/petdex-pet/import.py" "$1" "$home/mods/petdex-pet"
+    python3 "$here/petdex-pet/mods/petdex-pet/import.py" "$1" "$home/mods/petdex-pet"
     ;;
   layout)
     [ $# -eq 1 ] || usage 1

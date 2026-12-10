@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const installer = fileURLToPath(new URL("../../install.sh", import.meta.url));
+const installer = fileURLToPath(new URL("../install.sh", import.meta.url));
 
 test("lists installed pets, switches sprite layouts, and keeps the last pet on a failed switch", (t) => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "petdex-pet-test-")));
