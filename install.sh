@@ -107,7 +107,8 @@ case $module in
     plist="$HOME/Library/LaunchAgents/$label.plist"
     log="$HOME/Library/Logs/herdr-garden-sync.log"
     # launchd starts jobs with a bare PATH: keep the folders holding node and herdr-app.
-    path="$(dirname "$(command -v node)"):$(dirname "$(command -v herdr-app)"):/usr/bin:/bin"
+    # node's own path, not `command -v`: that can be a version manager's shim or a per-shell folder.
+    path="$(dirname "$(node -p process.execPath)"):$(dirname "$(command -v herdr-app)"):/usr/bin:/bin"
     mkdir -p "$(dirname "$plist")"
     cat > "$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
