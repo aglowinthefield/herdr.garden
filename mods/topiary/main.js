@@ -1,4 +1,4 @@
-// What Topiary is running on every board, and the cards waiting for you, from `topiary running --json`.
+// Running, waiting, Ready and Triage cards on every board, from `topiary running --json`.
 // The CLI owns the server address (TOPIARY_URL) and the rules for what counts; this mod only draws them.
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -38,7 +38,11 @@ export default class Topiary extends View {
     this.loading = false;
     this.frame = 0;
     this.growing = false;
-    this.folded = localStorage.getItem("folded") === "1";
+    this.folded = {
+      waiting: localStorage.getItem("folded") === "1",
+      ready: localStorage.getItem("folded-ready") !== "0",
+      triage: localStorage.getItem("folded-triage") !== "0",
+    };
     try { this.known = JSON.parse(localStorage.getItem("waiting") ?? "null"); } catch { this.known = null; }
     if (checking()) return;
     // A toast's click comes back as "open <board> <card>", or "open" for the board's home page.
@@ -103,18 +107,17 @@ export default class Topiary extends View {
     const space = spaces().find((s) => s.active);
     const tab = space?.tabs.find((tab) => tab.active)?.id;
     const here = spaceRepos(space, panes().filter((p) => p.tab === tab).map((p) => p.cwd));
-    const { running, waiting, queued } = rows(this.view, Date.now(), here);
+    const { running, waiting, ready, triage, queued } = rows(this.view, Date.now(), here);
     this.growing = running.length > 0;
 
-    const header = (label, count, color, extra) => h_flex()
+    const header = (label, count, color) => h_flex()
       .px(8).pt(10).h(30).flex_none().gap(6).items_center().text_size(11).font_medium()
       .child(div().text_color(color).child(label))
-      .child(div().text_color(t.dim).child(String(count)))
-      .when(Boolean(extra), (el) => el.child(extra));
+      .child(div().text_color(t.dim).child(String(count)));
 
     // One line a card: its mark, its title, its repository. The step it waits on and the details are in the tooltip.
-    const row = (r, mark) => h_flex()
-      .id(`tp-${r.id}`).h(28).px(8).gap(8).flex_none().items_center().rounded(8)
+    const row = (section, r, mark) => h_flex()
+      .id(`tp-${section}-${r.id}`).h(28).px(8).gap(8).flex_none().items_center().rounded(8)
       .cursor_pointer().hover((s) => s.bg(t.hover))
       .tooltip(r.tip)
       .on_click(() => this.open(r))
@@ -144,20 +147,31 @@ export default class Topiary extends View {
     };
 
     const chevron = (open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim);
-    const fold = div().id("tp-fold").flex_1().flex().justify_end()
-      .cursor_pointer().hover((s) => s.text_color(t.foreground))
-      .on_click((_e, cx) => {
-        this.folded = !this.folded;
-        localStorage.setItem("folded", this.folded ? "1" : "0");
-        cx.notify();
-      })
-      .child(chevron(!this.folded));
+    const section = (key, label, cards, color, drawMark) => {
+      if (!cards) return [];
+      const folded = this.folded[key];
+      return [
+        header(label, cards.length, color).id(`tp-fold-${key}`)
+          .rounded(8).cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => {
+            this.folded[key] = !folded;
+            localStorage.setItem(key === "waiting" ? "folded" : `folded-${key}`, folded ? "0" : "1");
+            cx.notify();
+          })
+          .child(div().flex_1().flex().justify_end().child(chevron(!folded))),
+        ...(folded ? [] : cards.map((r) => row(key, r, drawMark(r)))),
+      ];
+    };
+    const laneMark = (r) => r.blocked
+      ? svg("mods/workspace-chrome/clock.svg").size(13).text_color(t.dim)
+      : mark(r);
 
     const list = [
       header("Running", running.length, t.working),
-      ...running.map((r) => row(r, grow(r))),
-      header("Needs you", waiting.length, t.blocked, fold),
-      ...(this.folded ? [] : waiting.map((r) => row(r, mark(r)))),
+      ...running.map((r) => row("running", r, grow(r))),
+      ...section("waiting", "Needs you", waiting, t.blocked, mark),
+      ...section("ready", "Ready", ready, t.foreground, laneMark),
+      ...section("triage", "Triage", triage, t.foreground, laneMark),
     ];
 
     const status = this.error

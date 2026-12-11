@@ -35,6 +35,22 @@ test("rows lay out running work and cards waiting for you", () => {
   assert.equal(out.queued, 3);
 });
 
+test("Ready and Triage keep their lanes, with the current repository first and blocked cards marked", () => {
+  const card = (id, repo, blocked = false) => ({ id, title: id, repo: `/srv/code/${repo}`, blocked });
+  const view = {
+    ready: [card("Add filter", "silk"), card("Write docs", "api", true), card("Add test", "api")],
+    triage: [card("Investigate spike", "silk")],
+  };
+  const out = rows(view, now, new Set(["api"]));
+  assert.deepEqual(out.ready.map(r => r.title), ["Write docs", "Add test", "Add filter"]);
+  assert.deepEqual(out.triage.map(r => r.title), ["Investigate spike"]);
+  assert.equal(out.ready[0].board, "/srv/code/api");
+  assert.match(out.ready[0].tip, /Waiting on dependencies/);
+  assert.doesNotMatch(out.ready[1].tip, /Waiting on dependencies/);
+  assert.deepEqual(arrivals([], out.waiting), []);
+  assert.equal(rows({ active: [], waiting: [] }, now).ready, null, "an older server does not report an empty lane");
+});
+
 test("waiting cards run most urgent step first, then by repository, then longest waiting", () => {
   const card = (id, fields) => ({ id, repo: "/srv/code/silk", title: id, status: "review", reviewSince: "2026-12-02T12:00:00Z", ...fields });
   const view = { waiting: [

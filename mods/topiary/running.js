@@ -1,5 +1,4 @@
-// Turns `topiary running --json` ({ active, waiting, queued }) into the rows the sidebar draws.
-// Which cards count as running or waiting is Topiary's rule; this only lays them out.
+// Turns `topiary running --json` into the rows the sidebar draws. Topiary decides which cards belong to each list.
 
 const KINDS = { run: "Run", review: "Agent review", draft: "PR draft", pr: "Opening PR" };
 
@@ -104,7 +103,26 @@ export function rows(view, now, here = new Set()) {
   });
   // Most urgent step first, then by repository, then whoever has waited longest. A step the list doesn't know sorts by name.
   waiting.sort((a, b) => a.severity - b.severity || a.label.localeCompare(b.label) || a.repo.localeCompare(b.repo) || a.since - b.since);
-  return { running: hereFirst(running), waiting, queued: view?.queued?.total ?? 0 };
+  // Older servers don't report these lanes. Leave their headings out rather than showing a false zero.
+  const lane = (cards) => cards ? hereFirst(cards.map((c) => {
+    const repo = repoName(c.repo);
+    return {
+      id: c.id,
+      board: c.repo,
+      title: c.title,
+      repo,
+      blocked: c.blocked,
+      here: here.has(repo),
+      tip: [c.title, `${repo} · card ${c.id.slice(0, 8)}`, c.blocked && "Waiting on dependencies"].filter(Boolean).join("\n"),
+    };
+  })) : null;
+  return {
+    running: hereFirst(running),
+    waiting,
+    ready: lane(view?.ready),
+    triage: lane(view?.triage),
+    queued: view?.queued?.total ?? 0,
+  };
 }
 
 // Waiting rows that weren't waiting last time. With nothing known yet (the first poll ever), none are new.
