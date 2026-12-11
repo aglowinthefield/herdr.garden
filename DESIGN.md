@@ -12,6 +12,8 @@ spacing:
 
 Mods inherit the desktop app's layout colors and type. Theme packs set the terminal palette; Herdr derives the surrounding colors from it.
 
+In the Topiary sidebar, give the card title up to two lines and put the repository below it in muted text. Keep leading issue references in the tooltip so the title starts with the work. Under Ready, show cards without unfinished dependencies first and fold the rest by default.
+
 The sidebar pet is a transparent sprite. Its source art supplies the color. Do not give it a separate background or draw controls around it. Keep its block in the sidebar so it does not take rows from the terminal.
 
 Clicking the pet opens Herdr's native dialog frame. Match the built-in picker: search first, 32 px rows, a theme hover color for the keyboard highlight, and a text marker for the current pet. The size field shows the sprite height in layout pixels. The slider uses a logarithmic scale so each doubling covers the same distance. The field updates during a drag and the layout saves on release. The sprite keeps its aspect ratio and fits inside the sidebar block.

@@ -4,6 +4,10 @@ const KINDS = { run: "Run", review: "Agent review", draft: "PR draft", pr: "Open
 
 export const repoName = (repo) => String(repo ?? "").split(/[\\/]/).filter(Boolean).at(-1) ?? "";
 
+// GitHub plan task and Silk issue references stay in the full title shown on hover.
+export const displayTitle = (title) =>
+  title.replace(/^(?:gh-\d+(?:\/t\d+)?\s*:\s*|SIL-\d+:?\s+)(?=\S)/, "");
+
 export function elapsed(since, now) {
   const seconds = Math.floor((now - Date.parse(since)) / 1000);
   if (!Number.isFinite(seconds)) return "";
@@ -116,10 +120,14 @@ export function rows(view, now, here = new Set()) {
       tip: [c.title, `${repo} · card ${c.id.slice(0, 8)}`, c.blocked && "Waiting on dependencies"].filter(Boolean).join("\n"),
     };
   })) : null;
+  const ready = lane(view?.ready);
   return {
     running: hereFirst(running),
     waiting,
-    ready: lane(view?.ready),
+    ready: ready && {
+      available: ready.filter((r) => !r.blocked),
+      blocked: ready.filter((r) => r.blocked),
+    },
     triage: lane(view?.triage),
     queued: view?.queued?.total ?? 0,
   };

@@ -1,7 +1,7 @@
 process.env.TZ = "UTC";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { age, arrivals, elapsed, rows, spaceRepos, step, when } from "./running.js";
+import { age, arrivals, displayTitle, elapsed, rows, spaceRepos, step, when } from "./running.js";
 
 const now = Date.parse("2026-12-02T21:00:00Z");
 
@@ -35,18 +35,32 @@ test("rows lay out running work and cards waiting for you", () => {
   assert.equal(out.queued, 3);
 });
 
-test("Ready and Triage keep their lanes, with the current repository first and blocked cards marked", () => {
+test("card rows leave issue references out of the visible title", () => {
+  for (const [title, visible] of [
+    ["gh-7702/t1: Add stale-row sweeps", "Add stale-row sweeps"],
+    ["gh-7702: Improve import retries", "Improve import retries"],
+    ["SIL-981 Render rich text", "Render rich text"],
+    ["SIL-825: Console product analytics", "Console product analytics"],
+    ["Lifecycle m3: Move comments", "Lifecycle m3: Move comments"],
+    ["SIL-981", "SIL-981"],
+    ["SIL-981:  ", "SIL-981:  "],
+    ["Fix SIL-981 in the editor", "Fix SIL-981 in the editor"],
+  ]) assert.equal(displayTitle(title), visible);
+});
+
+test("Ready separates dependency-blocked cards and keeps the current repository first in each group", () => {
   const card = (id, repo, blocked = false) => ({ id, title: id, repo: `/srv/code/${repo}`, blocked });
   const view = {
-    ready: [card("Add filter", "silk"), card("Write docs", "api", true), card("Add test", "api")],
-    triage: [card("Investigate spike", "silk")],
+    ready: [card("Add filter", "silk"), card("Backfill tags", "silk", true), card("Write docs", "api", true), card("Add test", "api")],
+    triage: [card("Investigate spike", "silk", true)],
   };
   const out = rows(view, now, new Set(["api"]));
-  assert.deepEqual(out.ready.map(r => r.title), ["Write docs", "Add test", "Add filter"]);
+  assert.deepEqual(out.ready.available.map(r => r.title), ["Add test", "Add filter"]);
+  assert.deepEqual(out.ready.blocked.map(r => r.title), ["Write docs", "Backfill tags"]);
   assert.deepEqual(out.triage.map(r => r.title), ["Investigate spike"]);
-  assert.equal(out.ready[0].board, "/srv/code/api");
-  assert.match(out.ready[0].tip, /Waiting on dependencies/);
-  assert.doesNotMatch(out.ready[1].tip, /Waiting on dependencies/);
+  assert.equal(out.ready.blocked[0].board, "/srv/code/api");
+  assert.match(out.ready.blocked[0].tip, /Waiting on dependencies/);
+  assert.doesNotMatch(out.ready.available[0].tip, /Waiting on dependencies/);
   assert.deepEqual(arrivals([], out.waiting), []);
   assert.equal(rows({ active: [], waiting: [] }, now).ready, null, "an older server does not report an empty lane");
 });

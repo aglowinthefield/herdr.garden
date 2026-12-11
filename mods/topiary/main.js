@@ -4,7 +4,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, exec, nextCommand, notify, panes, spaces, theme, window } from "herdr";
 import { GROW } from "./grow.js";
-import { arrivals, rows, spaceRepos } from "./running.js";
+import { arrivals, displayTitle, rows, spaceRepos } from "./running.js";
 
 // Each poll starts a node process and reads every card, so poll only as often as a run's tool changes.
 const POLL_MS = 10000;
@@ -41,6 +41,7 @@ export default class Topiary extends View {
     this.folded = {
       waiting: localStorage.getItem("folded") === "1",
       ready: localStorage.getItem("folded-ready") !== "0",
+      dependencies: localStorage.getItem("folded-dependencies") !== "0",
       triage: localStorage.getItem("folded-triage") !== "0",
     };
     try { this.known = JSON.parse(localStorage.getItem("waiting") ?? "null"); } catch { this.known = null; }
@@ -113,17 +114,19 @@ export default class Topiary extends View {
     const header = (label, count, color) => h_flex()
       .px(8).pt(10).h(30).flex_none().gap(6).items_center().text_size(11).font_medium()
       .child(div().text_color(color).child(label))
-      .child(div().text_color(t.dim).child(String(count)));
+      .child(div().text_color(t.muted).child(String(count)));
 
-    // One line a card: its mark, its title, its repository. The step it waits on and the details are in the tooltip.
+    // The title can use two full-width lines. The repo sits below; the tooltip keeps the full title and status.
     const row = (section, r, mark) => h_flex()
-      .id(`tp-${section}-${r.id}`).h(28).px(8).gap(8).flex_none().items_center().rounded(8)
+      .id(`tp-${section}-${r.id}`).px(8).py(4).gap(8).flex_none().items_start().rounded(8)
       .cursor_pointer().hover((s) => s.bg(t.hover))
       .tooltip(r.tip)
       .on_click(() => this.open(r))
       .child(div().size(16).flex_none().flex().items_center().justify_center().child(mark))
-      .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(r.title))
-      .child(div().w(60).flex_none().truncate().text_right().text_size(11).text_color(t.dim).child(r.repo));
+      .child(v_flex().flex_1().min_w(0)
+        .child(div().w_full().line_height("16px").max_h(32).overflow_hidden().whitespace_normal()
+          .text_color(t.foreground).child(displayTitle(r.title)))
+        .child(div().truncate().text_size(11).line_height("12px").text_color(t.muted).child(r.repo)));
 
     // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
     // A GROW.size window onto the sheet, scaled down so one art pixel is one layout pixel.
@@ -147,21 +150,19 @@ export default class Topiary extends View {
     };
 
     const chevron = (open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim);
-    const section = (key, label, cards, color, drawMark) => {
-      if (!cards) return [];
-      const folded = this.folded[key];
-      return [
-        header(label, cards.length, color).id(`tp-fold-${key}`)
-          .rounded(8).cursor_pointer().hover((s) => s.bg(t.hover))
-          .on_click((_e, cx) => {
-            this.folded[key] = !folded;
-            localStorage.setItem(key === "waiting" ? "folded" : `folded-${key}`, folded ? "0" : "1");
-            cx.notify();
-          })
-          .child(div().flex_1().flex().justify_end().child(chevron(!folded))),
-        ...(folded ? [] : cards.map((r) => row(key, r, drawMark(r)))),
-      ];
-    };
+    const foldHeader = (key, label, count, color) => header(label, count, color).id(`tp-fold-${key}`)
+      .rounded(8).cursor_pointer().hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => {
+        const folded = this.folded[key] = !this.folded[key];
+        localStorage.setItem(key === "waiting" ? "folded" : `folded-${key}`, folded ? "1" : "0");
+        cx.notify();
+      })
+      .child(div().flex_1().flex().justify_end().child(chevron(!this.folded[key])));
+    const section = (key, label, cards, color, drawMark) => cards ? [
+      foldHeader(key, label, cards.length, color)
+        .when(key === "dependencies", (el) => el.pl(32).pt(4).h(26)),
+      ...(this.folded[key] ? [] : cards.map((r) => row(key, r, drawMark(r)))),
+    ] : [];
     const laneMark = (r) => r.blocked
       ? svg("mods/workspace-chrome/clock.svg").size(13).text_color(t.dim)
       : mark(r);
@@ -170,7 +171,11 @@ export default class Topiary extends View {
       header("Running", running.length, t.working),
       ...running.map((r) => row("running", r, grow(r))),
       ...section("waiting", "Needs you", waiting, t.blocked, mark),
-      ...section("ready", "Ready", ready, t.foreground, laneMark),
+      ...(ready ? [foldHeader("ready", "Ready", ready.available.length + ready.blocked.length, t.foreground)] : []),
+      ...(ready && !this.folded.ready ? [
+        ...ready.available.map((r) => row("ready", r, laneMark(r))),
+        ...section("dependencies", "Waiting on dependencies", ready.blocked.length ? ready.blocked : null, t.muted, laneMark),
+      ] : []),
       ...section("triage", "Triage", triage, t.foreground, laneMark),
     ];
 
