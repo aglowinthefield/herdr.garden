@@ -1,5 +1,5 @@
 // Builds the Garden layout from Herdr's shipped `main` layout plus this repo's blocks:
-// the Petdex pet above the sidebar footer, the Topiary right sidebar, and the 0 px
+// the Petdex pet above the sidebar footer, the right sidebar (Topiary and an agents overview, with a tab strip), and the 0 px
 // blocks for tab-names and blocked-badge. With space-tree installed, the spaces block shows
 // each space's agents under it, the agents block goes, and a Needs you option can shorten that
 // badge to !. Run again after a Herdr update
@@ -8,6 +8,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+// The right sidebar's tabs, in order. Each is a mod that fills the panel, with the icon its tab draws.
+// Add a panel here (and install its mod) to give the sidebar another tab.
+const PANELS = [
+  { id: "topiary", title: "Topiary", icon: "mods/topiary/list-checks.svg" },
+  { id: "overview", title: "Agents", icon: "mods/overview/bot.svg" },
+];
 
 const find = (node, id) => {
   if (node.id === id) return node;
@@ -28,7 +35,13 @@ export function buildLayout(main, version, { spaceTree = false } = {}) {
   const root = need("root").children;
   root.splice(root.findIndex((c) => c.id === "work") + 1, 0, {
     id: "right-sidebar", type: "column", size: { px: 279 }, min: 200, max: 480, background: "chrome",
-    children: [{ id: "topiary", type: "block", content: { mod: "topiary" } }],
+    children: [
+      { id: "right-sidebar-tabs", type: "block", size: { px: 36 }, content: { mod: "right-sidebar", props: { stack: "right-sidebar-body", panels: PANELS } } },
+      {
+        id: "right-sidebar-body", type: "stack", active: PANELS[0].id,
+        children: PANELS.map(({ id }) => ({ id, type: "block", content: { mod: id } })),
+      },
+    ],
   });
 
   if (spaceTree) {

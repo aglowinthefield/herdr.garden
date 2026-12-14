@@ -185,8 +185,6 @@ export default class Topiary extends View {
 
     return v_flex()
       .size_full().min_h(0).font_family(FONT).bg(t.chrome).border_t(1).border_color(t.border).text_size(13)
-      .child(h_flex().px(16).h(41).pt(14).pb(5).flex_none().items_center()
-        .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Topiary")))
       .child(v_flex().id("tp-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().children(list))
       .when(Boolean(status), (el) => el.child(div().px(16).py(6).flex_none().truncate().text_size(11)
         .text_color(this.error ? t.blocked : t.dim).child(status)));

@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "Right sidebar",
+  "palette": [{ "title": "Toggle right sidebar", "command": "layout.toggle", "args": { "id": "right-sidebar" }, "words": "right sidebar panels" }]
+}

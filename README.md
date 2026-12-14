@@ -9,6 +9,8 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Tab plus](#tab-plus): puts the new-tab button next to the last tab.
 - [Space tree](#space-tree): lists each space's agents under it in the sidebar.
 - [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
+- [Right sidebar](#right-sidebar): a tab strip that switches between panels on the right.
+- [Agents overview](#agents-overview): lists every agent, grouped by what it needs from you.
 - [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
 
 ```sh
@@ -21,7 +23,7 @@ The install script copies files into `~/.config/herdr-app`, or into `$HERDR_APP_
 
 ## Layout
 
-Herdr replaces its shipped layouts on every start, so the mods below can't live in them, and a copy made with `layout.clone` stays on the version you cloned. This builds a personal layout called Garden from the installed Herdr layout and adds the Petdex pet above the sidebar footer, the Topiary right sidebar, and the blocks for tab names and the blocked badge:
+Herdr replaces its shipped layouts on every start, so the mods below can't live in them, and a copy made with `layout.clone` stays on the version you cloned. This builds a personal layout called Garden from the installed Herdr layout and adds the Petdex pet above the sidebar footer, the [right sidebar](#right-sidebar), and the blocks for tab names and the blocked badge:
 
 ```sh
 ./install.sh layout garden
@@ -218,6 +220,33 @@ In a [personal layout](#tab-names), add this block to the sidebar's `children`, 
 
 Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter. The **S**, **M**, **L**, and **XL** anchors jump to 32, 64, 128, and 256 pixels. Turn **Animation** off to change poses only when the tab status changes. Remove the layout block to hide the pet.
 
+## Right sidebar
+
+A column on the right with a tab strip along its top. Each tab shows one panel: the open tab shows its name, the others show their icon. The Garden layout has two, [Topiary](#topiary) and the [Agents overview](#agents-overview). Herdr remembers the open tab.
+
+```sh
+./install.sh right-sidebar
+./install.sh overview
+./install.sh topiary
+./install.sh layout garden
+```
+
+The panels are the `PANELS` list at the top of `scripts/build-layout.mjs`. A panel is a mod, named by its `id`, with a title and the path of its tab icon. To add one, install its mod, add a line to the list, and run `./install.sh layout garden` again.
+
+To show or hide the sidebar, run **Toggle right sidebar** from the command palette, or bind a key in `keys.json`:
+
+```json
+"cmd-alt-b": "layout.toggle:right-sidebar"
+```
+
+## Agents overview
+
+Lists every agent in every space under **Needs you**, **Finished**, **Working** and **Idle**, newest change first, with how long each has been in its state. Click one to go to its terminal. **Idle** starts folded.
+
+```sh
+./install.sh overview
+```
+
 ## Topiary
 
 The sidebar shows what [Topiary](https://github.com/aglowinthefield/topiary) is running across all boards, then the cards that need you, most urgent first. Cards at the same step sort by repository, then longest waiting. Hover for the full title, issue reference, and status. Click to open the card in the browser. Topiary sends a toast when a card comes to need you.
@@ -230,18 +259,7 @@ It needs the `topiary` command on your `PATH`, set up to reach your server (`TOP
 ./install.sh topiary
 ```
 
-In a [personal layout](#tab-names), give it a right sidebar by adding this column to the `root` row, after `work`:
-
-```json
-{ "id": "right-sidebar", "type": "column", "size": { "px": 300 }, "min": 200, "max": 480, "background": "chrome",
-  "children": [{ "id": "topiary", "type": "block", "content": { "mod": "topiary" } }] }
-```
-
-To show or hide it, run **Toggle Topiary sidebar** from the command palette, or bind a key in `keys.json`:
-
-```json
-"cmd-alt-b": "layout.toggle:right-sidebar"
-```
+Add it to the [right sidebar](#right-sidebar) as a panel.
 
 `scripts/build-grow.mjs` draws the grow mark's sprite sheets from a port of Topiary's `src/grow.tsx`, in its light and dark colours.
 
