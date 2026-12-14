@@ -1,5 +1,5 @@
 // Builds the Garden layout from Herdr's shipped `main` layout plus this repo's blocks:
-// the Petdex pet above the sidebar footer, the right sidebar (Topiary and an agents overview, with a tab strip), and the 0 px
+// the Petdex pet above the sidebar footer, the right sidebar (a tab strip over its panels), and the 0 px
 // blocks for tab-names and blocked-badge. With space-tree installed, the spaces block shows
 // each space's agents under it, the agents block goes, and a Needs you option can shorten that
 // badge to !. Run again after a Herdr update
@@ -13,7 +13,6 @@ import { join } from "node:path";
 // Add a panel here (and install its mod) to give the sidebar another tab.
 const PANELS = [
   { id: "topiary", title: "Topiary", icon: "mods/topiary/list-checks.svg" },
-  { id: "overview", title: "Agents", icon: "mods/overview/bot.svg" },
 ];
 
 const find = (node, id) => {

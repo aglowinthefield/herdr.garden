@@ -10,7 +10,6 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Space tree](#space-tree): lists each space's agents under it in the sidebar.
 - [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
 - [Right sidebar](#right-sidebar): a tab strip that switches between panels on the right.
-- [Agents overview](#agents-overview): lists every agent, grouped by what it needs from you.
 - [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
 
 ```sh
@@ -222,11 +221,10 @@ Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter.
 
 ## Right sidebar
 
-A column on the right with a tab strip along its top. Each tab shows one panel: the open tab shows its name, the others show their icon. The Garden layout has two, [Topiary](#topiary) and the [Agents overview](#agents-overview). Herdr remembers the open tab.
+A column on the right with a tab strip along its top. Each tab shows one panel: the open tab shows its name, the others show their icon. The Garden layout has one so far, [Topiary](#topiary). Herdr remembers the open tab.
 
 ```sh
 ./install.sh right-sidebar
-./install.sh overview
 ./install.sh topiary
 ./install.sh layout garden
 ```
@@ -237,14 +235,6 @@ To show or hide the sidebar, run **Toggle right sidebar** from the command palet
 
 ```json
 "cmd-alt-b": "layout.toggle:right-sidebar"
-```
-
-## Agents overview
-
-Lists every agent in every space under **Needs you**, **Finished**, **Working** and **Idle**, newest change first, with how long each has been in its state. Click one to go to its terminal. **Idle** starts folded.
-
-```sh
-./install.sh overview
 ```
 
 ## Topiary
