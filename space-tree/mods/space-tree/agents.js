@@ -7,6 +7,25 @@ const urgency = status => rank[status] ?? 0;
 const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
 export const groupedBySpace = () => shared("agents.sort") === "grouped";
 
+// Herdr's status reads only an agent's own report (the root 7501 record), so pi done with its
+// turn reads done while its background subagents run. Those runs are the terminal's other
+// records: one waiting on you makes the agent blocked, one still running makes it working.
+export function liveAgents() {
+  const runs = new Map(terminals().map(k => [k.address, Object.values(k.records ?? {}).map(r => r.state)]));
+  return agents().map(a => {
+    const states = runs.get(a.address) ?? [];
+    const status = states.includes("blocked") ? "blocked"
+      : states.includes("working") && (a.status === "idle" || a.status === "done") ? "working" : a.status;
+    return status === a.status ? a : { ...a, status };
+  });
+}
+
+// A space's status from its agents, subagent runs included.
+export function spaceStatus(space) {
+  return liveAgents().filter(a => a.space === space.id)
+    .reduce((top, a) => urgency(a.status) > urgency(top) ? a.status : top, null) ?? space.status;
+}
+
 // Keep the same title rules as the shipped Agents list.
 const clean = s => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
 
@@ -255,7 +274,7 @@ export class AgentList {
     this.bySpace = bySpace;
     const all = terminals();
     if (this.persist) this.restorePins(all);
-    const list = agents().map(agent => {
+    const list = liveAgents().map(agent => {
       const request = this.pendingPins.get(agent.address);
       if (!request?.visible) return agent;
       if (request.accepted && agent.pinned === request.pinned) {

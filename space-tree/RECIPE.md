@@ -18,6 +18,7 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 - Clicking an agent focuses its pane. Clicking a helper focuses its pane, or peeks at it when it has none. Hovering an agent swaps its time for a pin button (Pin to the top, Unpin).
 - The chevron on a space folds or opens its agents. Folds are kept across restarts, as is a person's choice to show or fold an agent's helpers. Until they choose, Herdr's Helpers option decides, and a helper that needs you always shows.
 - An agent seen for the first time takes the core's own `since` time, so one idle for days doesn't read `<1m`.
+- Background subagent runs count. Herdr's status reads only the agent's own report, so pi reads done once its turn ends, even while pi-subagents runs keep going. Those runs are the terminal's other OSC 7501 records (`terminals()[i].records`, `subagents/<run>`). A run waiting on you makes the agent blocked. A running one makes an idle or done agent working. The agent row, the heading's needs-you count, and the folded space glyph (in the tree and on the rail) all use this status. Finished runs don't count, since pi-subagents keeps their records.
 - The layout option `needs_you` sets the blocked badge: `full` (Needs you, the default) or `short` (!). It shows under Settings > Look > Layout as **Needs you**, and changes apply at once.
 
 ## Built from
@@ -31,8 +32,8 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
   ```
 - `mods/space-tree/` is Herdr 0.1.21's sidebar mod (`sheet-side`) with `agents.js`, `main.js` and `spaces.js` changed; `menus.js` and `sidebar.js` are unchanged. `NOTICE` and `LICENSE` (Apache 2.0) cover the copy.
   - `main.js`: the `tree` part builds both the space list and the agent list, asks the agent list for rows keyed by space, and draws the heading with the count and the fold-all button.
-  - `agents.js`: `rows(t, rail, bySpace)` returns a Map from space id to its agents' rows, with no headers or pins. `mark()` reads `layoutOptions().needs_you`.
-  - `spaces.js`: each space row takes its agents' rows under it and the fold chevron; folds live in the mod's `localStorage` as `tree.folded`.
+  - `agents.js`: `rows(t, rail, bySpace)` returns a Map from space id to its agents' rows, with no headers or pins. `mark()` reads `layoutOptions().needs_you`. `liveAgents()` is `agents()` with each status raised by its terminal's working or blocked records, and `spaceStatus(space)` is the most urgent of a space's live agents. Rows and `main.js`'s heading counts read `liveAgents()`.
+  - `spaces.js`: each space row takes its agents' rows under it and the fold chevron; folds live in the mod's `localStorage` as `tree.folded`. The folded glyph and the rail glyph use `spaceStatus`.
   - `chevrons-down-up.svg` and `chevrons-up-down.svg` for the fold-all button. Other icons come from the shipped `workspace-chrome` mod.
 - `herdr` functions: `agents`, `spaces`, `panes`, `terminals`, `layout`, `layoutOptions`, `shared`, `setShared`, `watchFolder`, and `run` for `pane.focus`, `terminal.peek`, `terminal.pin`, `space.new`, `space.select`, `space.move`, `layout.show`, `layout.hide`, `layout.resize`, `mod.open`, `app.settings` and `app.palette`.
 - Programs it runs, as Herdr's own sidebar does: `git rev-parse`, `git symbolic-ref` and `git rev-list` in each space's folder for the branch tail, and `hc machine ls` and `hc label` for machines and pins. It makes no network requests.
@@ -48,6 +49,7 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 
 - With two agents in one space, the sidebar shows the space once, with both agents under it, and no separate Agents list.
 - An agent turning blocked shows the Needs you pill on its row and `1 needs you` in the heading.
+- A pi agent that finished its turn with a background subagent still running shows the working ring, and goes back to done or idle when the run finishes.
 - Setting Needs you to **!** under Settings > Look > Layout turns that pill into `!` without a reload.
 - Clicking a space's chevron hides its agents; with one of them blocked, the folded space shows the blocked glyph. Collapse all folds every space with agents.
 - `herdr-app check mods/space-tree` passes.

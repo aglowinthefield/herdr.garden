@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
-import { AgentList, groupedBySpace } from "./agents.js";
+import { AgentList, groupedBySpace, liveAgents } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
@@ -58,7 +58,7 @@ export default class SheetSide extends View {
   // "Agents 12": the window has no status row to count them. Grouped by space, no
   // "Needs you" group says how many need you, so the heading does.
   agentsTitle(t) {
-    const list = agents();
+    const list = liveAgents();
     const needs = groupedBySpace() ? list.filter(a => a.status === "blocked").length : 0;
     return h_flex().gap(6).items_center().child("Agents")
       .when(list.length > 0, el => el.child(div().text_color(t.dim).opacity(0.8).child(String(list.length))))
@@ -68,7 +68,7 @@ export default class SheetSide extends View {
   // "Spaces 3 need you": the tree has no agents heading to say it. Then, beside +, one
   // button that folds every space with agents, or opens them all once none is open.
   treeTitle(t) {
-    const needs = agents().filter(a => a.status === "blocked").length;
+    const needs = liveAgents().filter(a => a.status === "blocked").length;
     const folded = this.spaces.treeFolded;
     const foldable = [...(this.spaces.agentRows?.keys() ?? [])];
     const open = foldable.some(id => !folded.has(id));

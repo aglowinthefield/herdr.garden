@@ -6,6 +6,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { spaceStatus } from "./agents.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -533,8 +534,9 @@ export class SpaceList {
   // The chevron that folds a space's agents; folded, a dot says one of them needs you.
   treeFold(w, t) {
     const shut = this.treeFolded.has(w.id);
+    const status = spaceStatus(w);
     return h_flex().id(`space-fold-${w.id}`).h(18).px(3).flex_none().items_center().rounded(4)
-      .text_size(11).text_color(shut ? tone(t, w.status) : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
+      .text_size(11).text_color(shut ? tone(t, status) : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
       .tooltip(shut ? "Show agents" : "Hide agents")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => {
@@ -543,7 +545,7 @@ export class SpaceList {
         this.save("tree.folded", [...this.treeFolded]);
         cx.notify();
       })
-      .when(shut && (w.status === "blocked" || w.status === "done"), el => el.child(div().mr(3).child(glyph(w.status))))
+      .when(shut && (status === "blocked" || status === "done"), el => el.child(div().mr(3).child(glyph(status))))
       .child(svg(`mods/workspace-chrome/chevron-${shut ? "right" : "down"}.svg`).size(11).text_color(t.dim));
   }
 
@@ -608,6 +610,7 @@ export class SpaceList {
 
   compact({ w }, t, fill) {
     const emoji = EMOJI.exec(w.name)?.[0];
+    const status = spaceStatus(w);
     return railCell(h_flex()
       .id(`space-${w.id}`)
       .relative()
@@ -625,7 +628,7 @@ export class SpaceList {
       .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
         : emoji ? div().text_size(14).child(emoji)
         : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
-      .child(div().absolute().right(2).text_size(10).text_color(tone(t, w.status)).child(glyph(w.status))));
+      .child(div().absolute().right(2).text_size(10).text_color(tone(t, status)).child(glyph(status))));
   }
 
   rows(t, collapsed, sp) {

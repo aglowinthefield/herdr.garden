@@ -1,6 +1,32 @@
 --- agents.js
 +++ agents.js
-@@ -58,6 +58,8 @@
+@@ -6,6 +6,25 @@
+ const urgency = status => rank[status] ?? 0;
+ const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
+ export const groupedBySpace = () => shared("agents.sort") === "grouped";
++
++// Herdr's status reads only an agent's own report (the root 7501 record), so pi done with its
++// turn reads done while its background subagents run. Those runs are the terminal's other
++// records: one waiting on you makes the agent blocked, one still running makes it working.
++export function liveAgents() {
++  const runs = new Map(terminals().map(k => [k.address, Object.values(k.records ?? {}).map(r => r.state)]));
++  return agents().map(a => {
++    const states = runs.get(a.address) ?? [];
++    const status = states.includes("blocked") ? "blocked"
++      : states.includes("working") && (a.status === "idle" || a.status === "done") ? "working" : a.status;
++    return status === a.status ? a : { ...a, status };
++  });
++}
++
++// A space's status from its agents, subagent runs included.
++export function spaceStatus(space) {
++  return liveAgents().filter(a => a.space === space.id)
++    .reduce((top, a) => urgency(a.status) > urgency(top) ? a.status : top, null) ?? space.status;
++}
+ 
+ // Keep the same title rules as the shipped Agents list.
+ const clean = s => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
+@@ -58,6 +77,8 @@
  }
  
  function mark(t, status, compact = false) {
@@ -9,7 +35,7 @@
    if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(5)
      .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
    const slot = h_flex().w(14).flex_none().items_center().justify_center();
-@@ -165,7 +167,8 @@
+@@ -165,7 +186,8 @@
        const status = a.status === "done" ? "idle" : a.status;
        const previous = this.changed[a.address];
        if ((previous?.s ?? previous?.status) === status) continue;
@@ -19,7 +45,7 @@
        dirty = true;
      }
      if (!dirty) return;
-@@ -191,12 +194,14 @@
+@@ -191,12 +213,14 @@
        cx.notify();
      };
      const duration = age(now - this.changed[a.address].at);
@@ -35,7 +61,7 @@
        .when(a.focused, el => el.bg(t.selected))
        .hover(s => s.bg(t.hover)).cursor_pointer()
        .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
-@@ -234,7 +239,7 @@
+@@ -234,7 +258,7 @@
  
    subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority) {
      const pic = appIcon(k.program, 14, t);
@@ -44,7 +70,7 @@
        .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
        .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
        .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
-@@ -245,7 +250,9 @@
+@@ -245,10 +269,12 @@
        .child(mark(t, status, byPriority));
    }
  
@@ -54,8 +80,12 @@
 +    this.bySpace = bySpace;
      const all = terminals();
      if (this.persist) this.restorePins(all);
-     const list = agents().map(agent => {
-@@ -279,12 +286,12 @@
+-    const list = agents().map(agent => {
++    const list = liveAgents().map(agent => {
+       const request = this.pendingPins.get(agent.address);
+       if (!request?.visible) return agent;
+       if (request.accepted && agent.pinned === request.pinned) {
+@@ -279,12 +305,12 @@
      const now = Date.now();
      this.track(list, now);
      const top = list.filter(a => rail || a.pinned || !nested.has(a.address)).map(a => ({ agent: a, state: status(a) }));
@@ -71,11 +101,10 @@
  
      const ordered = [...pinned, ...rest];
      setAgentOrder(ordered.map(({ agent }) => agent.address));
-@@ -304,6 +311,25 @@
-       const id = byPriority ? `status-${section}` : `space-${agent.space}`;
+@@ -305,6 +331,25 @@
        if (groups.at(-1)?.id === id) groups.at(-1).members.push(item);
        else groups.push({ id, label: byPriority ? sections[section] : agent.space_name, members: [item], state: byPriority ? section : null });
-+    }
+     }
 +    const draw = members => {
 +      const choices = helperChoices();
 +      return members.flatMap(({ agent: a }) => {
@@ -94,10 +123,11 @@
 +        tree.set(space, [...(tree.get(space) ?? []), ...draw(members)]);
 +      }
 +      return tree;
-     }
++    }
      return groups.flatMap(({ id, label, members, state }) => {
        const idle = state === "idle";
-@@ -324,15 +350,7 @@
+       const open = idle ? this.idleOpen : !this.folded.has(id);
+@@ -324,15 +369,7 @@
          .child(div().flex_1())
          .when(!open && !byPriority && top && top !== "idle", el => el.child(mark(t, top, true)))
          .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim)));
@@ -116,12 +146,16 @@
  }
 --- main.js
 +++ main.js
-@@ -1,4 +1,4 @@
+@@ -1,7 +1,7 @@
 -import { View, div, image } from "gpui-kit";
 +import { View, div, image, svg } from "gpui-kit";
  import { h_flex, v_flex, ScrollHandle } from "gpui-base";
  import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
- import { AgentList, groupedBySpace } from "./agents.js";
+-import { AgentList, groupedBySpace } from "./agents.js";
++import { AgentList, groupedBySpace, liveAgents } from "./agents.js";
+ import { SidebarMenu, formatShortcut, icon } from "./menus.js";
+ import { SpaceList } from "./spaces.js";
+ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 @@ -12,10 +12,12 @@
      if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
      this.part = options?.part ?? "spaces";
@@ -137,14 +171,22 @@
        this.agents = new AgentList(cx, persist);
      }
    }
-@@ -63,6 +65,28 @@
+@@ -56,13 +58,35 @@
+   // "Agents 12": the window has no status row to count them. Grouped by space, no
+   // "Needs you" group says how many need you, so the heading does.
+   agentsTitle(t) {
+-    const list = agents();
++    const list = liveAgents();
+     const needs = groupedBySpace() ? list.filter(a => a.status === "blocked").length : 0;
+     return h_flex().gap(6).items_center().child("Agents")
+       .when(list.length > 0, el => el.child(div().text_color(t.dim).opacity(0.8).child(String(list.length))))
        .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
    }
  
 +  // "Spaces 3 need you": the tree has no agents heading to say it. Then, beside +, one
 +  // button that folds every space with agents, or opens them all once none is open.
 +  treeTitle(t) {
-+    const needs = agents().filter(a => a.status === "blocked").length;
++    const needs = liveAgents().filter(a => a.status === "blocked").length;
 +    const folded = this.spaces.treeFolded;
 +    const foldable = [...(this.spaces.agentRows?.keys() ?? [])];
 +    const open = foldable.some(id => !folded.has(id));
@@ -186,7 +228,15 @@
        .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
 --- spaces.js
 +++ spaces.js
-@@ -129,6 +129,9 @@
+@@ -6,6 +6,7 @@
+ import { div, svg } from "gpui-kit";
+ import { v_flex, h_flex } from "gpui-base";
+ import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
++import { spaceStatus } from "./agents.js";
+ 
+ // Where a space is now: its first terminal's live folder, else where it was made.
+ // `ps`: panes(), read once by the caller (each read copies every pane).
+@@ -129,6 +130,9 @@
        for (const state of Object.values(this.reconnecting)) state.busy = false;
      } catch { this.reconnecting = {}; }
      try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
@@ -196,7 +246,7 @@
      if (checking()) return;
      this.refreshMachines(cx);
      cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
-@@ -413,7 +416,11 @@
+@@ -413,7 +417,11 @@
      const fromIndex = this.pressed === null ? -1 : sp.findIndex(s => s.id === this.pressed);
      const draw = r => {
        const fill = markFill(t, colors[r.w.id]);
@@ -209,7 +259,7 @@
      };
      // Where the active space's row lands among the children this returns: the list scrolls by its direct
      // children, and machine headers, login notes and loading rows count too.
-@@ -523,7 +530,24 @@
+@@ -523,7 +531,25 @@
        .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
    }
  
@@ -217,8 +267,9 @@
 +  // The chevron that folds a space's agents; folded, a dot says one of them needs you.
 +  treeFold(w, t) {
 +    const shut = this.treeFolded.has(w.id);
++    const status = spaceStatus(w);
 +    return h_flex().id(`space-fold-${w.id}`).h(18).px(3).flex_none().items_center().rounded(4)
-+      .text_size(11).text_color(shut ? tone(t, w.status) : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
++      .text_size(11).text_color(shut ? tone(t, status) : t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
 +      .tooltip(shut ? "Show agents" : "Hide agents")
 +      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
 +      .on_click((_e, cx) => {
@@ -227,7 +278,7 @@
 +        this.save("tree.folded", [...this.treeFolded]);
 +        cx.notify();
 +      })
-+      .when(shut && (w.status === "blocked" || w.status === "done"), el => el.child(div().mr(3).child(glyph(w.status))))
++      .when(shut && (status === "blocked" || status === "done"), el => el.child(div().mr(3).child(glyph(status))))
 +      .child(svg(`mods/workspace-chrome/chevron-${shut ? "right" : "down"}.svg`).size(11).text_color(t.dim));
 +  }
 +
@@ -235,7 +286,7 @@
      const on = w.active;
      const emoji = EMOJI.exec(w.name)?.[0];
      const letters = lettersOn();
-@@ -577,7 +601,8 @@
+@@ -577,12 +603,14 @@
            .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
              .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
            .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
@@ -245,3 +296,18 @@
        );
    }
  
+   compact({ w }, t, fill) {
+     const emoji = EMOJI.exec(w.name)?.[0];
++    const status = spaceStatus(w);
+     return railCell(h_flex()
+       .id(`space-${w.id}`)
+       .relative()
+@@ -600,7 +628,7 @@
+       .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
+         : emoji ? div().text_size(14).child(emoji)
+         : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
+-      .child(div().absolute().right(2).text_size(10).text_color(tone(t, w.status)).child(glyph(w.status))));
++      .child(div().absolute().right(2).text_size(10).text_color(tone(t, status)).child(glyph(status))));
+   }
+ 
+   rows(t, collapsed, sp) {
