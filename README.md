@@ -231,10 +231,16 @@ A column on the right with a tab strip along its top. Each tab shows one panel: 
 
 The panels are the `PANELS` list at the top of `scripts/build-layout.mjs`. A panel is a mod, named by its `id`, with a title and the path of its tab icon. To add one, install its mod, add a line to the list, and run `./install.sh layout garden` again.
 
-To show or hide the sidebar, run **Toggle right sidebar** from the command palette, or bind a key in `keys.json`:
+To show or hide the sidebar, run **Toggle right sidebar** from the command palette, or bind a key in the `global` section of `keys.json`. On macOS:
 
 ```json
 "cmd-alt-b": "layout.toggle:right-sidebar"
+```
+
+On Windows and Linux, Ctrl+Alt is AltGr on many keyboards, so use another chord:
+
+```json
+"ctrl-shift-r": "layout.toggle:right-sidebar"
 ```
 
 ## Topiary
