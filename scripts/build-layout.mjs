@@ -7,7 +7,8 @@
 //   node scripts/build-layout.mjs <home> <name>
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // The right sidebar's tabs, in order. Each is a mod that fills the panel, with the icon its tab draws.
 // Add a panel here (and install its mod) to give the sidebar another tab.
@@ -64,7 +65,8 @@ export function buildLayout(main, version, { spaceTree = false } = {}) {
   return layout;
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+// fileURLToPath, not URL.pathname: on Windows the pathname is /C:/... and never matches argv.
+if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [home, name] = process.argv.slice(2);
   let version;
   try { version = execFileSync("herdr-app", ["--version"], { encoding: "utf8" }).trim().split(" ").pop(); } catch {}
