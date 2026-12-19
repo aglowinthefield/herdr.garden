@@ -15,10 +15,11 @@ export const QUERY = `query($owner: String!, $name: String!, $asked: String!) {
 }`;
 
 // The search string for open pull requests in one repository that ask for your review.
-export const askedQuery = (slug) => `repo:${slug} is:pr is:open review-requested:@me`;
+// Sorted like the pull request list, so the first 50 of each cover the same pull requests.
+export const askedQuery = (slug) => `repo:${slug} is:pr is:open review-requested:@me sort:updated-desc`;
 
 // owner and name from a GitHub remote (HTTPS, ssh:// or scp-style), or null for another host.
-const REMOTE = /^(?:(?:https?|ssh|git):\/\/(?:[^@/\s]+@)?github\.com(?::\d+)?\/|[^@/\s]+@github\.com:)([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i;
+const REMOTE = /^(?:(?:https?|ssh|git):\/\/(?:[^@/\s?#]+@)?github\.com(?::\d+)?\/|(?:[^@/\s:]+@)?github\.com:)([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i;
 export function githubRepo(remote) {
   const m = String(remote ?? "").trim().match(REMOTE);
   return m ? { owner: m[1], name: m[2] } : null;
@@ -73,6 +74,12 @@ export function spaceFolder(space, panes) {
   return panes.find((p) => p.tab === tab && p.cwd)?.cwd ?? (space.folder || null);
 }
 
+// Runs `make()` unless a call under `key` is already running, and gives every caller that call's promise.
+function share(running, key, make) {
+  if (!running.has(key)) running.set(key, make().finally(() => running.delete(key)));
+  return running.get(key);
+}
+
 // Switching to a repository last asked about longer ago than this asks again.
 export const STALE_MS = 15000;
 
@@ -86,7 +93,9 @@ export class Tracker {
     this.repos = new Map();
     // "owner/name" to { data, at }.
     this.answers = new Map();
-    this.asking = new Set();
+    // In-flight git lookups by folder key, and GitHub requests by repository.
+    this.looking = new Map();
+    this.asking = new Map();
     this.at = null;
     this.key = null;
     this.slug = null;
@@ -108,28 +117,39 @@ export class Tracker {
     if (!at) return;
     const current = () => gen === this.gen;
     try {
-      let slug = this.repos.get(at.key);
-      if (slug === undefined || fresh) {
-        const r = await this.git(at);
-        const repo = r.code === 0 ? githubRepo(r.stdout) : null;
-        slug = repo ? `${repo.owner}/${repo.name}` : "";
-        this.repos.set(at.key, slug);
-      }
+      const slug = !fresh && this.repos.has(at.key) ? this.repos.get(at.key) : await this.lookup(at);
       if (!current()) return;
       this.slug = slug || null;
       this.error = null;
       const kept = this.answers.get(slug);
-      if (!slug || this.asking.has(slug) || (!fresh && kept && this.now() - kept.at < STALE_MS)) return;
-      this.asking.add(slug);
-      try {
-        this.answers.set(slug, { data: await this.gh(slug), at: this.now() });
-      } finally {
-        this.asking.delete(slug);
-      }
+      if (slug && (fresh || !kept || this.now() - kept.at >= STALE_MS)) await this.fetch(slug);
     } catch (e) {
       // A failed refresh keeps the selected repository's last answer up, but never another repository's.
       if (current()) this.error = String(e?.message ?? e);
     }
+  }
+
+  // One git lookup per folder at a time; a refresh that wants one while it runs waits for the same answer,
+  // so an older lookup can never land after a newer one. A missing origin or a folder outside any repository
+  // is "", meaning not GitHub; any other git failure rejects and leaves the last known repository in place.
+  lookup(at) {
+    return share(this.looking, at.key, async () => {
+      const r = await this.git(at);
+      if (r.code !== 0 && r.code !== 2 && !/not a git repository/i.test(r.stderr ?? "")) {
+        throw new Error(String(r.stderr ?? "").trim().split("\n").at(-1) || `git exited ${r.code}`);
+      }
+      const repo = r.code === 0 ? githubRepo(r.stdout) : null;
+      const slug = repo ? `${repo.owner}/${repo.name}` : "";
+      this.repos.set(at.key, slug);
+      return slug;
+    });
+  }
+
+  // One GitHub request per repository at a time, shared the same way, so each waiting refresh sees its failure.
+  fetch(slug) {
+    return share(this.asking, slug, async () => {
+      this.answers.set(slug, { data: await this.gh(slug), at: this.now() });
+    });
   }
 
   // The selected repository's last answer, or null.

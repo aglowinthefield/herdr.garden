@@ -16,6 +16,9 @@ test("githubRepo reads HTTPS, ssh:// and scp-style remotes, and refuses other ho
   assert.equal(githubRepo("https://notgithub.com/acme/widget.git"), null);
   assert.equal(githubRepo("https://example.org/github.com/acme/widget.git"), null);
   assert.equal(githubRepo("https://github.com.evil.io/acme/widget.git"), null);
+  assert.equal(githubRepo("https://example.org?redirect=@github.com/acme/widget.git"), null);
+  assert.equal(githubRepo("example.org:git@github.com:acme/widget.git"), null);
+  assert.deepEqual(githubRepo("github.com:silkcx/silk-remix.git"), silk);
   assert.equal(githubRepo(""), null);
 });
 
@@ -58,7 +61,7 @@ test("sections split yours, review requests and the rest, keeping GitHub's order
 });
 
 test("askedQuery asks GitHub's search for review requests in one repository", () => {
-  assert.equal(askedQuery("silkcx/silk-remix"), "repo:silkcx/silk-remix is:pr is:open review-requested:@me");
+  assert.equal(askedQuery("silkcx/silk-remix"), "repo:silkcx/silk-remix is:pr is:open review-requested:@me sort:updated-desc");
 });
 
 test("sections of no answer are empty", () => {
@@ -185,4 +188,61 @@ test("Tracker keeps the last list when a poll fails, and skips GitHub while an a
   tracker.select(A);
   await tracker.refresh(false);
   assert.equal(calls.gh.length, 2);
+});
+
+test("Tracker runs one git lookup per folder, so an older one can't land after a newer one", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  const first = tracker.refresh(false);
+  tracker.select(B);
+  tracker.select(A);
+  const again = tracker.refresh(false);
+  const poll = tracker.refresh(true);
+  assert.equal(calls.git.filter((c) => c.at === A).length, 1);
+  calls.git[0].resolve(remote("o/a"));
+  await tick();
+  calls.gh[0].resolve({ n: "a" });
+  await Promise.all([first, again, poll]);
+  assert.equal(calls.gh.length, 1);
+  assert.equal(tracker.repos.get(A.key), "o/a");
+  assert.deepEqual(tracker.answer.data, { n: "a" });
+});
+
+test("Tracker shows a shared GitHub request's failure to every refresh waiting on it", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  const first = tracker.refresh(false);
+  calls.git[0].resolve(remote("o/a"));
+  await tick();
+  tracker.select(B);
+  tracker.select(A);
+  const again = tracker.refresh(false);
+  await tick();
+  assert.equal(calls.gh.length, 1);
+  calls.gh[0].reject(new Error("gh: HTTP 502"));
+  await Promise.all([first, again]);
+  assert.equal(tracker.error, "gh: HTTP 502");
+});
+
+test("Tracker keeps the last list when git fails for another reason than a missing origin", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  let run = tracker.refresh(false);
+  calls.git[0].resolve(remote("o/a"));
+  await tick();
+  calls.gh[0].resolve({ n: "a" });
+  await run;
+
+  run = tracker.refresh(true);
+  calls.git[1].resolve({ code: 128, stdout: "", stderr: "fatal: cannot change to '/a': Permission denied\n" });
+  await run;
+  assert.equal(tracker.slug, "o/a");
+  assert.deepEqual(tracker.answer.data, { n: "a" });
+  assert.equal(tracker.error, "fatal: cannot change to '/a': Permission denied");
+
+  run = tracker.refresh(true);
+  calls.git[2].resolve({ code: 128, stdout: "", stderr: "fatal: not a git repository (or any of the parent directories): .git" });
+  await run;
+  assert.equal(tracker.slug, null);
+  assert.equal(tracker.repos.get(A.key), "");
 });
