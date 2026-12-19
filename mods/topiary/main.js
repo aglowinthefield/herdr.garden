@@ -111,8 +111,9 @@ export default class Topiary extends View {
     const { running, waiting, ready, triage, queued } = rows(this.view, Date.now(), here);
     this.growing = running.length > 0;
 
+    // The gap above a header is margin, so a foldable header's hover fill stays centred on its label.
     const header = (label, count, color) => h_flex()
-      .px(8).pt(10).h(30).flex_none().gap(6).items_center().text_size(11).font_medium()
+      .px(8).mt(4).h(26).flex_none().gap(6).items_center().text_size(11).font_medium()
       .child(div().text_color(color).child(label))
       .child(div().text_color(t.muted).child(String(count)));
 
@@ -160,7 +161,7 @@ export default class Topiary extends View {
       .child(div().flex_1().flex().justify_end().child(chevron(!this.folded[key])));
     const section = (key, label, cards, color, drawMark) => cards ? [
       foldHeader(key, label, cards.length, color)
-        .when(key === "dependencies", (el) => el.pl(32).pt(4).h(26)),
+        .when(key === "dependencies", (el) => el.pl(32).mt(2).h(24)),
       ...(this.folded[key] ? [] : cards.map((r) => row(key, r, drawMark(r)))),
     ] : [];
     const laneMark = (r) => r.blocked
