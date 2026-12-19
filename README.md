@@ -11,6 +11,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
 - [Right sidebar](#right-sidebar): a tab strip that switches between panels on the right.
 - [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
+- [Pull requests](#pull-requests): lists the open pull requests in the current space's repository.
 
 ```sh
 git clone https://github.com/aglowinthefield/herdr.garden
@@ -221,11 +222,12 @@ Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter.
 
 ## Right sidebar
 
-A column on the right with a tab strip along its top. Each tab shows one panel: the open tab shows its name, the others show their icon. The Garden layout has one so far, [Topiary](#topiary). Herdr remembers the open tab.
+A column on the right with a tab strip along its top. Each tab shows one panel: the open tab shows its name, the others show their icon. The Garden layout has two: [Topiary](#topiary) and [Pull requests](#pull-requests). Herdr remembers the open tab.
 
 ```sh
 ./install.sh right-sidebar
 ./install.sh topiary
+./install.sh pull-requests
 ./install.sh layout garden
 ```
 
@@ -258,6 +260,18 @@ It needs the `topiary` command on your `PATH`, set up to reach your server (`TOP
 Add it to the [right sidebar](#right-sidebar) as a panel.
 
 `scripts/build-grow.mjs` draws the grow mark's sprite sheets from a port of Topiary's `src/grow.tsx`, in its light and dark colours.
+
+## Pull requests
+
+The panel lists the open pull requests in the GitHub repository of the space you're looking at: yours first, then the ones asking for your review, then everyone else's (folded until you open them). Each row's mark shows failing checks, requested changes, running checks, an approval, or passing checks, in that order of precedence. Drafts show dimmed. Click a row to open it in the browser.
+
+It runs `git remote get-url origin` in the space's folder, on the space's machine, then asks GitHub through `gh` on this machine, so only this machine needs `gh auth login`. It asks once a minute while the window is visible, with one GraphQL request for up to 50 pull requests, and again when you switch to a repository it last asked about more than 15 seconds ago.
+
+```sh
+./install.sh pull-requests
+```
+
+Add it to the [right sidebar](#right-sidebar) as a panel.
 
 ## License
 

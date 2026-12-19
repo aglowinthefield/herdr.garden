@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 // Add a panel here (and install its mod) to give the sidebar another tab.
 const PANELS = [
   { id: "topiary", title: "Topiary", icon: "mods/topiary/list-checks.svg" },
+  { id: "pull-requests", title: "Pull requests", icon: "mods/pull-requests/git-pull-request.svg" },
 ];
 
 const find = (node, id) => {
