@@ -263,9 +263,9 @@ Add it to the [right sidebar](#right-sidebar) as a panel.
 
 ## Pull requests
 
-The panel lists the open pull requests in the GitHub repository of the space you're looking at: yours first, then the ones asking for your review, then everyone else's (folded until you open them). Each row's mark shows failing checks, requested changes, running checks, an approval, or passing checks, in that order of precedence. Drafts show dimmed. Click a row to open it in the browser.
+The panel lists the open pull requests in the GitHub repository of the space you're looking at: yours first, then the ones asking for your review or your team's, then everyone else's (folded until you open them). Each row's mark shows failing checks, requested changes, running checks, an approval, or passing checks, in that order of precedence. Drafts show dimmed. Click a row to open it in the browser.
 
-It runs `git remote get-url origin` in the space's folder, on the space's machine, then asks GitHub through `gh` on this machine, so only this machine needs `gh auth login`. It asks once a minute while the window is visible, with one GraphQL request for up to 50 pull requests, and again when you switch to a repository it last asked about more than 15 seconds ago.
+It runs `git remote get-url origin` in the space's folder, on the space's machine, then asks GitHub through `gh` on this machine, so only this machine needs `gh auth login`. It asks once a minute while the window is visible, with one GraphQL request (one point of GitHub's hourly 5,000) for up to 50 pull requests, and again when you switch to a repository it last asked about more than 15 seconds ago.
 
 ```sh
 ./install.sh pull-requests

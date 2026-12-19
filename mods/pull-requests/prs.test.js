@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { age, githubRepo, sections, spaceFolder, state } from "./prs.js";
+import { Tracker, age, askedQuery, githubRepo, sections, spaceFolder, state } from "./prs.js";
 
 const now = Date.parse("2026-12-20T12:00:00Z");
 
@@ -11,7 +11,11 @@ test("githubRepo reads HTTPS, ssh:// and scp-style remotes, and refuses other ho
   assert.deepEqual(githubRepo("git@github.com:silkcx/silk-remix.git"), silk);
   assert.deepEqual(githubRepo("ssh://git@github.com/silkcx/silk-remix.git"), silk);
   assert.deepEqual(githubRepo("git@github.com:me/herdr.garden.git"), { owner: "me", name: "herdr.garden" });
+  assert.deepEqual(githubRepo("https://GitHub.com/silkcx/silk-remix"), silk);
   assert.equal(githubRepo("git@gitlab.com:me/thing.git"), null);
+  assert.equal(githubRepo("https://notgithub.com/acme/widget.git"), null);
+  assert.equal(githubRepo("https://example.org/github.com/acme/widget.git"), null);
+  assert.equal(githubRepo("https://github.com.evil.io/acme/widget.git"), null);
   assert.equal(githubRepo(""), null);
 });
 
@@ -23,24 +27,24 @@ test("age reads minutes, hours, then days", () => {
   assert.equal(age(null, now), "");
 });
 
-const checks = (s) => ({ nodes: [{ commit: { statusCheckRollup: s ? { state: s } : null } }] });
+const checks = (s) => (s ? { state: s } : null);
 
 test("state puts failing checks first, then requested changes, then running checks", () => {
-  assert.equal(state({ commits: checks("FAILURE"), reviewDecision: "APPROVED" }).tone, "failing");
-  assert.equal(state({ commits: checks("ERROR") }).tone, "failing");
-  assert.equal(state({ commits: checks("PENDING"), reviewDecision: "CHANGES_REQUESTED" }).tone, "changes");
-  assert.equal(state({ commits: checks("PENDING"), reviewDecision: "APPROVED" }).tone, "running");
-  assert.equal(state({ commits: checks("SUCCESS"), reviewDecision: "APPROVED" }).tone, "approved");
-  assert.equal(state({ commits: checks("SUCCESS"), reviewDecision: "REVIEW_REQUIRED" }).tone, "passed");
-  assert.equal(state({ commits: checks(null) }).tone, "none");
+  assert.equal(state({ statusCheckRollup: checks("FAILURE"), reviewDecision: "APPROVED" }).tone, "failing");
+  assert.equal(state({ statusCheckRollup: checks("ERROR") }).tone, "failing");
+  assert.equal(state({ statusCheckRollup: checks("PENDING"), reviewDecision: "CHANGES_REQUESTED" }).tone, "changes");
+  assert.equal(state({ statusCheckRollup: checks("PENDING"), reviewDecision: "APPROVED" }).tone, "running");
+  assert.equal(state({ statusCheckRollup: checks("SUCCESS"), reviewDecision: "APPROVED" }).tone, "approved");
+  assert.equal(state({ statusCheckRollup: checks("SUCCESS"), reviewDecision: "REVIEW_REQUIRED" }).tone, "passed");
+  assert.equal(state({ statusCheckRollup: checks(null) }).tone, "none");
   assert.equal(state({}).tone, "none");
 });
 
 test("sections split yours, review requests and the rest, keeping GitHub's order", () => {
-  const pr = (number, author, extra = {}) => ({ number, title: `PR ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, updatedAt: "2026-12-20T09:00:00Z", author: { login: author }, reviewRequests: { nodes: [] }, commits: checks("SUCCESS"), ...extra });
-  const asked = { reviewRequests: { nodes: [{ requestedReviewer: { login: "me" } }, { requestedReviewer: {} }] } };
-  const data = { viewer: { login: "me" }, repository: { pullRequests: { totalCount: 60, nodes: [
-    pr(5, "ann"), pr(4, "me", { isDraft: true }), pr(3, "bob", asked), pr(2, "me"), pr(1, null),
+  const pr = (number, author, extra = {}) => ({ number, title: `PR ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, updatedAt: "2026-12-20T09:00:00Z", author: { login: author }, statusCheckRollup: checks("SUCCESS"), ...extra });
+  // GitHub's search answers 3 (asked of you or your team) and 4 (your own, which stays under Yours); {} is a non-PR hit.
+  const data = { viewer: { login: "me" }, asked: { nodes: [{ number: 3 }, { number: 4 }, {}] }, repository: { pullRequests: { totalCount: 60, nodes: [
+    pr(5, "ann"), pr(4, "me", { isDraft: true }), pr(3, "bob"), pr(2, "me"), pr(1, null),
   ] } } };
   const s = sections(data, now);
   assert.deepEqual(s.yours.map((r) => r.id), ["4", "2"]);
@@ -51,6 +55,10 @@ test("sections split yours, review requests and the rest, keeping GitHub's order
   assert.equal(s.review[0].detail, "#3 · bob · 3h");
   assert.equal(s.others[1].author, "ghost");
   assert.equal(s.yours[0].tip, "PR 4\n#4 by me (draft) · Checks passed");
+});
+
+test("askedQuery asks GitHub's search for review requests in one repository", () => {
+  assert.equal(askedQuery("silkcx/silk-remix"), "repo:silkcx/silk-remix is:pr is:open review-requested:@me");
 });
 
 test("sections of no answer are empty", () => {
@@ -64,4 +72,117 @@ test("spaceFolder takes the shown tab's first live folder, else where the space 
   assert.equal(spaceFolder(space, [{ tab: "t1", cwd: "/other" }]), "/made");
   assert.equal(spaceFolder({ ...space, folder: "" }, []), null);
   assert.equal(spaceFolder(undefined, panes), null);
+});
+
+// A git or gh call the test answers when it chooses, so it can switch spaces in between.
+const deferred = () => {
+  let resolve, reject;
+  const promise = new Promise((y, n) => { resolve = y; reject = n; });
+  return { promise, resolve, reject };
+};
+const A = { key: "|/a", machine: null, folder: "/a" };
+const B = { key: "yuzu|/b", machine: "yuzu", folder: "/b" };
+const remote = (slug) => ({ code: 0, stdout: `git@github.com:${slug}.git\n` });
+const fake = () => {
+  const calls = { git: [], gh: [] };
+  const tracker = new Tracker({
+    git: (at) => { const d = deferred(); calls.git.push({ at, ...d }); return d.promise; },
+    gh: (slug) => { const d = deferred(); calls.gh.push({ slug, ...d }); return d.promise; },
+    now: () => now,
+  });
+  return { tracker, calls };
+};
+const tick = () => new Promise((r) => setImmediate(r));
+
+test("Tracker ignores a git lookup that finishes after you switched spaces", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  const first = tracker.refresh(false);
+  tracker.select(B);
+  const second = tracker.refresh(false);
+  calls.git[1].resolve(remote("o/b"));
+  await tick();
+  calls.git[0].resolve(remote("o/a"));
+  await first;
+  assert.equal(tracker.slug, "o/b");
+  calls.gh.find((c) => c.slug === "o/b").resolve({ n: "b" });
+  await second;
+  assert.deepEqual(tracker.answer.data, { n: "b" });
+});
+
+test("Tracker never shows the last repository's list after switching, even when the new lookup fails", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  let run = tracker.refresh(false);
+  calls.git[0].resolve(remote("o/a"));
+  await tick();
+  calls.gh[0].resolve({ n: "a" });
+  await run;
+  assert.deepEqual(tracker.answer.data, { n: "a" });
+
+  tracker.select(B);
+  assert.equal(tracker.answer, null);
+  run = tracker.refresh(false);
+  calls.git[1].reject(new Error("yuzu is unreachable"));
+  await run;
+  assert.equal(tracker.answer, null);
+  assert.equal(tracker.error, "yuzu is unreachable");
+
+  // Back on A, its kept answer shows at once.
+  tracker.select(A);
+  assert.deepEqual(tracker.answer.data, { n: "a" });
+});
+
+test("Tracker drops an error from a request you switched away from", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  const run = tracker.refresh(false);
+  calls.git[0].resolve(remote("o/a"));
+  await tick();
+  tracker.select(B);
+  calls.gh[0].reject(new Error("late failure"));
+  await run;
+  assert.equal(tracker.error, null);
+  assert.equal(tracker.slug, null);
+});
+
+test("Tracker rechecks a folder without a GitHub remote on the next poll", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  let run = tracker.refresh(false);
+  calls.git[0].resolve({ code: 2, stdout: "", stderr: "error: No such remote 'origin'" });
+  await run;
+  assert.equal(tracker.slug, null);
+  assert.equal(tracker.repos.get(A.key), "");
+
+  run = tracker.refresh(true);
+  calls.git[1].resolve(remote("o/a"));
+  await tick();
+  assert.equal(tracker.slug, "o/a");
+  calls.gh[0].resolve({ n: "a" });
+  await run;
+  assert.deepEqual(tracker.answer.data, { n: "a" });
+});
+
+test("Tracker keeps the last list when a poll fails, and skips GitHub while an answer is fresh", async () => {
+  const { tracker, calls } = fake();
+  tracker.select(A);
+  let run = tracker.refresh(false);
+  calls.git[0].resolve(remote("o/a"));
+  await tick();
+  calls.gh[0].resolve({ n: "a" });
+  await run;
+
+  run = tracker.refresh(true);
+  calls.git[1].resolve(remote("o/a"));
+  await tick();
+  calls.gh[1].reject(new Error("gh: HTTP 502"));
+  await run;
+  assert.deepEqual(tracker.answer.data, { n: "a" });
+  assert.equal(tracker.error, "gh: HTTP 502");
+
+  tracker.select(B);
+  tracker.select(A);
+  await tracker.refresh(false);
+  assert.equal(calls.gh.length, 2);
 });

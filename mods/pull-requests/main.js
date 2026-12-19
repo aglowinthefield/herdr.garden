@@ -3,14 +3,10 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, exec, panes, spaces, theme, window } from "herdr";
-import { QUERY, githubRepo, sections, spaceFolder } from "./prs.js";
+import { QUERY, Tracker, askedQuery, sections, spaceFolder } from "./prs.js";
 
-// Each poll is one GraphQL request; GitHub allows 5,000 an hour.
+// Pull requests change on the scale of minutes, and each poll costs one GraphQL point.
 const POLL_MS = 60000;
-// Switching spaces shows the last answer for that repository at once and asks again if it is older than this.
-const STALE_MS = 15000;
-// How often to look for a space or folder change. It compares two strings and runs nothing unless they differ.
-const WATCH_MS = 1000;
 
 const FONT = ".AppleSystemUIFont";
 
@@ -22,82 +18,50 @@ const MARKS = {
   passed: ["mods/workspace-chrome/check.svg", "done"],
 };
 
-const OPEN = { macos: ["open"], linux: ["xdg-open"], windows: ["cmd", "/c", "start", ""] };
-
-// Where the shown space is working: its machine and folder, as one key.
+// Where the shown space is working: its machine and folder, and the two as one key.
 const where = () => {
   const space = spaces().find((s) => s.active);
   const folder = spaceFolder(space, panes());
   return folder ? { key: `${space.machine ?? ""}|${folder}`, machine: space.machine, folder } : null;
 };
 
+const ask = async (slug) => {
+  const [owner, name] = slug.split("/");
+  const r = await exec("gh", ["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `name=${name}`, "-f", `asked=${askedQuery(slug)}`], { timeout: 30000 });
+  if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").at(-1) || `gh exited ${r.code}`);
+  const answer = JSON.parse(r.stdout);
+  if (!answer.data?.repository) throw new Error(answer.errors?.[0]?.message ?? "GitHub returned no repository");
+  return answer.data;
+};
+
 export default class PullRequests extends View {
   init(_props, cx) {
-    // "machine|folder" to "owner/name", or "" when that folder has no GitHub remote.
-    this.repos = new Map();
-    // "owner/name" to { data, at }.
-    this.answers = new Map();
-    this.key = null;
-    this.slug = null;
-    this.error = null;
-    this.loading = false;
+    this.tracker = new Tracker({
+      git: (at) => exec("git", ["-C", at.folder, "remote", "get-url", "origin"], { on: at.machine, timeout: 10000 }),
+      gh: ask,
+    });
     this.folded = {
       yours: localStorage.getItem("folded-yours") === "1",
       review: localStorage.getItem("folded-review") === "1",
       others: localStorage.getItem("folded-others") !== "0",
     };
     if (checking()) return;
-    this.load(cx, false);
-    cx.timer.every(WATCH_MS, (cx) => { if (where()?.key !== this.key) this.load(cx, false); });
-    cx.timer.every(POLL_MS, (cx) => { if (window()?.visible !== false) this.load(cx, true); });
+    cx.timer.every(POLL_MS, (cx) => { if (window()?.visible !== false) this.refresh(cx, true); });
   }
 
-  // Finds the shown space's repository, then asks GitHub unless a recent answer is kept (or `fresh` insists).
-  load(cx, fresh) {
-    if (this.loading) return;
-    const at = where();
-    this.key = at?.key ?? null;
-    this.loading = true;
+  refresh(cx, fresh) {
     cx.spawn(async (cx) => {
-      try {
-        if (!at) {
-          this.slug = null;
-        } else {
-          if (!this.repos.has(at.key)) {
-            const r = await exec("git", ["-C", at.folder, "remote", "get-url", "origin"], { on: at.machine, timeout: 10000 });
-            const repo = r.code === 0 ? githubRepo(r.stdout) : null;
-            this.repos.set(at.key, repo ? `${repo.owner}/${repo.name}` : "");
-          }
-          this.slug = this.repos.get(at.key) || null;
-        }
-        this.error = null;
-        cx.notify();
-        const kept = this.slug && this.answers.get(this.slug);
-        if (this.slug && (fresh || !kept || Date.now() - kept.at > STALE_MS)) {
-          const [owner, name] = this.slug.split("/");
-          const r = await exec("gh", ["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `name=${name}`], { timeout: 30000 });
-          if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").at(-1) || `gh exited ${r.code}`);
-          const answer = JSON.parse(r.stdout);
-          if (!answer.data?.repository) throw new Error(answer.errors?.[0]?.message ?? "GitHub returned no repository");
-          this.answers.set(this.slug, { data: answer.data, at: Date.now() });
-        }
-      } catch (e) {
-        // Keep the last list up: a dropped connection shouldn't blank the panel.
-        this.error = String(e?.message ?? e);
-      }
-      this.loading = false;
+      await this.tracker.refresh(fresh);
       cx.notify();
     });
   }
 
-  open(url) {
-    const [command, ...args] = OPEN[window()?.platform] ?? OPEN.linux;
-    exec(command, [...args, url]).catch(() => {});
-  }
-
-  render() {
+  render(cx) {
+    // Herdr renders again whenever spaces, panes or focus change, so this is where a switch of space shows up.
+    const tracker = this.tracker;
+    if (!checking() && tracker.select(where())) this.refresh(cx, false);
     const t = theme();
-    const answer = this.slug ? this.answers.get(this.slug) : null;
+    const answer = tracker.answer;
     const { yours, review, others, total } = sections(answer?.data, Date.now());
 
     // The gap above a header is margin, so a foldable header's hover fill stays centred on its label.
@@ -124,7 +88,7 @@ export default class PullRequests extends View {
       .id(`pr-${r.id}`).px(8).py(4).gap(8).flex_none().items_start().rounded(8)
       .cursor_pointer().hover((s) => s.bg(t.hover))
       .tooltip(r.tip)
-      .on_click(() => this.open(r.url))
+      .on_click((_e, cx) => cx.open_url(r.url))
       .child(div().size(16).flex_none().flex().items_center().justify_center().child(mark(r.tone)))
       .child(v_flex().flex_1().min_w(0)
         .child(div().w_full().line_height("16px").max_h(32).overflow_hidden().whitespace_normal()
@@ -143,18 +107,19 @@ export default class PullRequests extends View {
     ] : [];
 
     const shown = yours.length + review.length + others.length;
-    const status = this.error ? `Can't load pull requests: ${this.error}`
-      : !this.key ? "No folder in this space"
-      : !this.slug ? (this.repos.has(this.key) ? "Not a GitHub repository" : "Loading…")
+    const { error, key, slug } = tracker;
+    const status = error ? `Can't load pull requests: ${error}`
+      : !key ? "No folder in this space"
+      : !slug ? (tracker.repos.get(key) === "" ? "Not a GitHub repository" : "Loading…")
       : !answer ? "Loading…"
-      : total === 0 ? `No open pull requests in ${this.slug}`
-      : total > shown ? `${shown} of ${total} open in ${this.slug}`
-      : this.slug;
+      : total === 0 ? `No open pull requests in ${slug}`
+      : total > shown ? `${shown} of ${total} open in ${slug}`
+      : slug;
 
     return v_flex()
       .size_full().min_h(0).font_family(FONT).bg(t.chrome).border_t(1).border_color(t.border).text_size(13)
       .child(v_flex().id("pr-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().children(list))
       .child(div().px(16).py(6).flex_none().truncate().text_size(11)
-        .text_color(this.error ? t.blocked : t.dim).child(status));
+        .text_color(error ? t.blocked : t.dim).child(status));
   }
 }
