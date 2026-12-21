@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Tracker, age, askedQuery, githubRepo, sections, spaceFolder, state } from "./prs.js";
+import { Tracker, age, askedQuery, originCommand, githubRepo, sections, spaceFolder, state } from "./prs.js";
 
 const now = Date.parse("2026-12-20T12:00:00Z");
 
@@ -68,10 +68,11 @@ test("sections of no answer are empty", () => {
   assert.deepEqual(sections(null, now), { yours: [], review: [], others: [], total: 0 });
 });
 
-test("spaceFolder takes the shown tab's first live folder, else where the space was made", () => {
+test("spaceFolder takes the shown tab's focused folder, then its first live one, else where the space was made", () => {
   const space = { folder: "/made", tabs: [{ id: "t1", active: false }, { id: "t2", active: true }] };
   const panes = [{ tab: "t1", cwd: "/other" }, { tab: "t2", cwd: null }, { tab: "t2", cwd: "/here" }];
   assert.equal(spaceFolder(space, panes), "/here");
+  assert.equal(spaceFolder(space, [...panes, { tab: "t2", cwd: "/focused", focused: true }]), "/focused");
   assert.equal(spaceFolder(space, [{ tab: "t1", cwd: "/other" }]), "/made");
   assert.equal(spaceFolder({ ...space, folder: "" }, []), null);
   assert.equal(spaceFolder(undefined, panes), null);
@@ -245,4 +246,11 @@ test("Tracker keeps the last list when git fails for another reason than a missi
   await run;
   assert.equal(tracker.slug, null);
   assert.equal(tracker.repos.get(A.key), "");
+});
+
+test("originCommand asks git in English everywhere but on this machine under Windows", () => {
+  const args = ["-C", "/a", "remote", "get-url", "origin"];
+  assert.deepEqual(originCommand(A, "macos"), ["env", ["LC_ALL=C", "git", ...args]]);
+  assert.deepEqual(originCommand({ ...B, folder: "/a" }, "windows"), ["env", ["LC_ALL=C", "git", ...args]]);
+  assert.deepEqual(originCommand(A, "windows"), ["git", args]);
 });

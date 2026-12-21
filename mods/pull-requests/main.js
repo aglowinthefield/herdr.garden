@@ -3,7 +3,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, exec, panes, spaces, theme, window } from "herdr";
-import { QUERY, Tracker, askedQuery, sections, spaceFolder } from "./prs.js";
+import { QUERY, Tracker, askedQuery, originCommand, sections, spaceFolder } from "./prs.js";
 
 // Pull requests change on the scale of minutes, and each poll costs one GraphQL point.
 const POLL_MS = 60000;
@@ -37,7 +37,7 @@ const ask = async (slug) => {
 export default class PullRequests extends View {
   init(_props, cx) {
     this.tracker = new Tracker({
-      git: (at) => exec("git", ["-C", at.folder, "remote", "get-url", "origin"], { on: at.machine, timeout: 10000 }),
+      git: (at) => exec(...originCommand(at, window()?.platform), { on: at.machine, timeout: 10000 }),
       gh: ask,
     });
     this.folded = {

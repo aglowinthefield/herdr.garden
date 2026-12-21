@@ -67,17 +67,26 @@ export function sections(data, now) {
   return out;
 }
 
-// The folder a space is working in now: the first live folder among its shown tab's terminals, else where it was made.
+// The folder a space is working in now: its shown tab's focused terminal's, else the first live one there, else
+// where the space was made.
 export function spaceFolder(space, panes) {
   if (!space) return null;
   const tab = space.tabs.find((t) => t.active)?.id;
-  return panes.find((p) => p.tab === tab && p.cwd)?.cwd ?? (space.folder || null);
+  const live = panes.filter((p) => p.tab === tab && p.cwd);
+  return (live.find((p) => p.focused) ?? live[0])?.cwd ?? (space.folder || null);
 }
 
 // Runs `make()` unless a call under `key` is already running, and gives every caller that call's promise.
 function share(running, key, make) {
   if (!running.has(key)) running.set(key, make().finally(() => running.delete(key)));
   return running.get(key);
+}
+
+// The command that reads a folder's origin. The Tracker tells a non-repository from other failures by git's message,
+// which follows the locale, so it runs under LC_ALL=C wherever `env` exists: every machine but a Windows one.
+export function originCommand(at, platform) {
+  const args = ["-C", at.folder, "remote", "get-url", "origin"];
+  return !at.machine && platform === "windows" ? ["git", args] : ["env", ["LC_ALL=C", "git", ...args]];
 }
 
 // Switching to a repository last asked about longer ago than this asks again.
