@@ -114,3 +114,11 @@ test("helpers stay under a shared row, even one folded back when it had several 
   assert.deepEqual(ids(rows), ['space-silk', 'helper-lead-kid']);
   assert.deepEqual(lit(rows), ['helper-lead-kid']);
 });
+
+test('a subagent shows its task, not the run id it is named by', () => {
+  const sub = { parent: 'a', name: 'pi-e0a_1a38f51d', labels: { 'pi-subagents.agent': 'pi-e0a_1a38f51d' } };
+  const rows = draw({ one: { agents: [agent('one', 'a')] } }, { helpers: [
+    { ...sub, address: 'k1', title: 'π - Check login - silk-remix' }, { ...sub, address: 'k2', title: 'π - silk-remix' }, { parent: 'a', address: 'k3', name: 'review' },
+  ] });
+  assert.deepEqual(rows.filter((r) => r.id.startsWith('helper-')).map((r) => r.text[0]).sort(), ['Check login', 'Subagent', 'review']);
+});

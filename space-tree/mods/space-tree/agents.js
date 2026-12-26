@@ -27,6 +27,10 @@ export function spaceStatus(space) {
 }
 
 // Keep the same title rules as the shipped Agents list.
+// pi-subagents names its terminals with a run id; Pi's own title ("π - task - folder") has the task.
+const helperName = k => k.labels?.["pi-subagents.agent"]
+  ? k.title?.match(/^π - (.+) - .+$/u)?.[1] ?? "Subagent"
+  : k.name || k.template || k.program?.name || k.address;
 const clean = s => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
 
 function labelsFor(list) {
@@ -275,7 +279,7 @@ export class AgentList {
         .when(Boolean(line), el => el.border_l(1.5).border_color(t.input))
         .when(line === "└" || line === "├", el => el.border_b(1.5).rounded_bl(6))))
       .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
-      .child(div().flex_1().min_w(0).truncate().text_color(k.address === shown ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
+      .child(div().flex_1().min_w(0).truncate().text_color(k.address === shown ? t.foreground : t.muted).child(helperName(k)))
       .child(mark(t, status, byPriority));
   }
 

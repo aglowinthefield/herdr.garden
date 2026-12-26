@@ -1,6 +1,6 @@
 --- agents.js
 +++ agents.js
-@@ -7,6 +7,25 @@
+@@ -7,7 +7,30 @@
  const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
  export const groupedBySpace = () => shared("agents.sort") === "grouped";
  
@@ -24,9 +24,14 @@
 +}
 +
  // Keep the same title rules as the shipped Agents list.
++// pi-subagents names its terminals with a run id; Pi's own title ("π - task - folder") has the task.
++const helperName = k => k.labels?.["pi-subagents.agent"]
++  ? k.title?.match(/^π - (.+) - .+$/u)?.[1] ?? "Subagent"
++  : k.name || k.template || k.program?.name || k.address;
  const clean = s => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
  
-@@ -58,6 +77,8 @@
+ function labelsFor(list) {
+@@ -58,6 +81,8 @@
  }
  
  function mark(t, status, compact = false) {
@@ -35,7 +40,7 @@
    if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(5)
      .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
    const slot = h_flex().w(14).flex_none().items_center().justify_center();
-@@ -165,7 +186,8 @@
+@@ -165,7 +190,8 @@
        const status = a.status === "done" ? "idle" : a.status;
        const previous = this.changed[a.address];
        if ((previous?.s ?? previous?.status) === status) continue;
@@ -45,7 +50,7 @@
        dirty = true;
      }
      if (!dirty) return;
-@@ -184,19 +206,37 @@
+@@ -184,19 +210,37 @@
      if (this.persist) localStorage.setItem("agents.changed", JSON.stringify(this.changed));
    }
  
@@ -88,7 +93,7 @@
        .when(a.focused, el => el.bg(t.selected))
        .hover(s => s.bg(t.hover)).cursor_pointer()
        .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
-@@ -212,14 +252,8 @@
+@@ -212,14 +256,8 @@
          .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
          .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
        .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
@@ -105,7 +110,7 @@
          div().id(`pin-${a.address}`).p(2).rounded(4).flex_none().text_color(t.dim).cursor_pointer()
            .hover(s => s.bg(t.hover).text_color(t.foreground))
            .tooltip(a.pinned ? "Unpin" : "Pin to the top")
-@@ -228,13 +262,13 @@
+@@ -228,27 +266,31 @@
              this.togglePin(a, cx);
            })
            .child(svg(`mods/workspace-chrome/${a.pinned ? "pin-off" : "pin"}.svg`).size(13))))
@@ -122,7 +127,11 @@
        .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
        .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
        .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
-@@ -245,10 +279,14 @@
+         .when(Boolean(line), el => el.border_l(1.5).border_color(t.input))
+         .when(line === "└" || line === "├", el => el.border_b(1.5).rounded_bl(6))))
+       .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
+-      .child(div().flex_1().min_w(0).truncate().text_color(k.address === shown ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
++      .child(div().flex_1().min_w(0).truncate().text_color(k.address === shown ? t.foreground : t.muted).child(helperName(k)))
        .child(mark(t, status, byPriority));
    }
  
@@ -139,7 +148,7 @@
        const request = this.pendingPins.get(agent.address);
        if (!request?.visible) return agent;
        if (request.accepted && agent.pinned === request.pinned) {
-@@ -278,13 +316,13 @@
+@@ -278,13 +320,13 @@
        .reduce((top, next) => urgency(next) > urgency(top) ? next : top, null);
      const now = Date.now();
      this.track(list, now);
@@ -157,7 +166,7 @@
  
      const ordered = [...pinned, ...rest];
      setAgentOrder(ordered.map(({ agent }) => agent.address));
-@@ -305,6 +343,41 @@
+@@ -305,6 +347,41 @@
        if (groups.at(-1)?.id === id) groups.at(-1).members.push(item);
        else groups.push({ id, label: byPriority ? sections[section] : agent.space_name, members: [item], state: byPriority ? section : null });
      }
@@ -199,7 +208,7 @@
      return groups.flatMap(({ id, label, members, state }) => {
        const idle = state === "idle";
        const open = idle ? this.idleOpen : !this.folded.has(id);
-@@ -324,15 +397,7 @@
+@@ -324,15 +401,7 @@
          .child(div().flex_1())
          .when(!open && !byPriority && top && top !== "idle", el => el.child(mark(t, top, true)))
          .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim)));
