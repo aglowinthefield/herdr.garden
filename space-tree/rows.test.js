@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+
+// The mod's real list code on stand-ins for Herdr's modules. An element records its calls.
+const ui = `
+  const el = (kind) => {
+    const calls = [];
+    const self = new Proxy({ kind, calls }, { get: (o, k) => k in o ? o[k] : k === 'then' ? undefined : (...args) => {
+      if (k === 'when') { if (args[0]) args[1](self); } else calls.push([k, ...args]);
+      return self;
+    } });
+    return self;
+  };
+  export const div = () => el('div'), svg = (name) => el(name), image = (name) => el(name), h_flex = () => el('h'), v_flex = () => el('v');
+`;
+const app = `
+  const w = globalThis.herdrFake;
+  export const agents = () => w.agents, terminals = () => w.terminals, spaces = () => w.spaces, focused = () => w.focused;
+  export const panes = () => [], machines = () => [], shared = () => undefined, layoutOptions = () => ({}), window = () => null;
+  export const run = (...args) => w.ran.push(args), checking = () => true;
+  export const hc = () => {}, exec = () => {}, setShared = () => {}, setAgentOrder = () => {}, openOverlay = () => {}, watchFolder = () => {};
+`;
+const url = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
+registerHooks({
+  resolve: (name, context, next) => name === 'herdr' ? { url: url(app), shortCircuit: true }
+    : name.startsWith('gpui-') ? { url: url(ui), shortCircuit: true } : next(name, context),
+});
+
+const store = new Map();
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
+const fake = globalThis.herdrFake = {};
+const { AgentList } = await import('./mods/space-tree/agents.js');
+const { SpaceList } = await import('./mods/space-tree/spaces.js');
+
+const agent = (space, name, more) => ({
+  address: name, pane: `pane-${name}`, space, space_name: space, tab: `tab-${name}`, title: name, status: 'idle', since: 0, seq: 0, focused: false, pinned: false, ...more,
+});
+
+// The list as { id, lit, text } rows, top to bottom. `spaces`: id -> { agents, active, name }.
+function draw(spaces, { helpers = [], folded = [], focused = null } = {}) {
+  store.clear();
+  store.set('tree.folded', JSON.stringify(folded));
+  fake.ran = [];
+  fake.focused = { agent: focused };
+  fake.agents = Object.values(spaces).flatMap((s) => s.agents ?? []);
+  fake.terminals = helpers.map((h) => ({ state: 'live', status: 'idle', name: h.address, ...h }));
+  fake.spaces = Object.entries(spaces).map(([id, s]) => ({
+    id, name: s.name ?? id, active: Boolean(s.active), tabs: (s.agents ?? []).map((a) => ({ id: a.tab, name: a.address, named: true })),
+  }));
+  const list = new SpaceList({}, false);
+  list.agentRows = new AgentList({}, false).rows({}, false, true);
+  const rows = [], text = (el) => el.calls.filter(([k]) => k === 'child' || k === 'children').flatMap(([, c]) => [c].flat())
+    .flatMap((c) => typeof c === 'string' ? [c] : c?.calls ? text(c) : []);
+  const visit = (el) => {
+    const id = el.calls.find(([k]) => k === 'id')?.[1];
+    if (/^(space|agent|helper)-/.test(id)) rows.push({ id, el, lit: el.calls.some(([k]) => k === 'bg'), text: text(el) });
+    else for (const [k, c] of el.calls) if (k === 'child' || k === 'children') [c].flat().forEach((c) => c?.calls && visit(c));
+  };
+  // bg(t.selected) is the only fill a row itself has.
+  list.rows({}, false, fake.spaces).forEach(visit);
+  return rows;
+}
+const ids = (rows) => rows.map((r) => r.id);
+const lit = (rows) => rows.filter((r) => r.lit).map((r) => r.id);
+const click = (row) => {
+  const handler = (name) => row.el.calls.find(([k, button]) => k === name && button === 'left')[2];
+  handler('on_mouse_down')({}, {});
+  handler('on_mouse_up')({}, { notify() {} });
+  return fake.ran;
+};
+
+test("a space's only agent shares its row, titled by the work, and a click focuses it", () => {
+  const rows = draw({ silk: { active: true, agents: [agent('silk', 'Fix login', { focused: true })] } });
+  assert.deepEqual(ids(rows), ['space-silk']);
+  assert.deepEqual(lit(rows), ['space-silk']);
+  assert.deepEqual(rows[0].text.slice(0, 2), ['Fix login', 'silk']);
+  assert.deepEqual(click(rows[0]), [['pane.focus', { pane: 'pane-Fix login' }]]);
+});
+
+test('an agent named like its space, or not named at all, shows the space name once', () => {
+  for (const name of ['desk', '1']) {
+    const [row] = draw({ Desk: { agents: [agent('Desk', name)] } });
+    assert.equal(row.text.filter((s) => s.toLowerCase() === 'desk').length, 1, name);
+    assert.ok(!row.text.includes('1'), name);
+  }
+});
+
+test('a pinned agent keeps its own title and its place in the tree', () => {
+  const rows = draw({ silk: { agents: [agent('silk', 'Secure admin', { pinned: true })] } });
+  assert.deepEqual(rows[0].text.slice(0, 2), ['Secure admin', 'silk']);
+});
+
+test('several agents hang under their space, and only the focused one is lit', () => {
+  const two = { silk: { active: true, agents: [agent('silk', 'a', { focused: true }), agent('silk', 'b')] }, empty: {} };
+  const rows = draw(two);
+  assert.deepEqual(ids(rows), ['space-silk', 'agent-a', 'agent-b', 'space-empty']);
+  assert.deepEqual(lit(rows), ['agent-a']);
+  assert.deepEqual(click(rows[0]), [['space.select', { id: 'silk' }]]);
+});
+
+test('the space is lit when no row under it can be: agents folded away, or a shell in front', () => {
+  const agents = [agent('silk', 'a', { focused: true }), agent('silk', 'b')];
+  const folded = draw({ silk: { active: true, agents } }, { folded: ['silk'] });
+  assert.deepEqual(ids(folded), ['space-silk']);
+  assert.deepEqual(lit(folded), ['space-silk']);
+  const shell = draw({ silk: { active: true, agents: agents.map((a) => ({ ...a, focused: false })) } });
+  assert.deepEqual(lit(shell), ['space-silk']);
+});
+
+test("helpers stay under a shared row, even one folded back when it had several agents", () => {
+  const rows = draw({ silk: { active: true, agents: [agent('silk', 'lead')] } },
+    { helpers: [{ address: 'kid', parent: 'lead' }], folded: ['silk'], focused: 'kid' });
+  assert.deepEqual(ids(rows), ['space-silk', 'helper-lead-kid']);
+  assert.deepEqual(lit(rows), ['helper-lead-kid']);
+});

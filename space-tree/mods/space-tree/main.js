@@ -66,11 +66,11 @@ export default class SheetSide extends View {
   }
 
   // "Spaces 3 need you": the tree has no agents heading to say it. Then, beside +, one
-  // button that folds every space with agents, or opens them all once none is open.
+  // button that folds every space with several agents, or opens them all once none is open.
   treeTitle(t) {
     const needs = liveAgents().filter(a => a.status === "blocked").length;
     const folded = this.spaces.treeFolded;
-    const foldable = [...(this.spaces.agentRows?.keys() ?? [])];
+    const foldable = [...(this.spaces.agentRows ?? [])].filter(([, { solo }]) => !solo).map(([id]) => id);
     const open = foldable.some(id => !folded.has(id));
     return h_flex().flex_1().gap(6).items_center().child("Spaces")
       .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)))

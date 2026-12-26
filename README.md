@@ -7,7 +7,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Tab names](#tab-names): names tabs after what runs in them.
 - [Blocked badge](#blocked-badge): shows how many agents are blocked on the Dock icon.
 - [Tab plus](#tab-plus): puts the new-tab button next to the last tab.
-- [Space tree](#space-tree): lists each space's agents under it in the sidebar.
+- [Space tree](#space-tree): puts spaces and their agents in one sidebar list.
 - [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
 - [Right sidebar](#right-sidebar): a tab strip that switches between panels on the right.
 - [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
@@ -168,7 +168,7 @@ The installer builds a separate copy from the tab bar in your installed Herdr ap
 
 ## Space tree
 
-Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, its spaces, and each space's agents under it. The heading counts the agents that need you. A pi agent whose background subagents are still running shows as working, or as needing you when one of them asks a question. A space folds its agents with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished. The button beside **+** collapses or expands them all. To mark an agent that needs you with **!** instead of **Needs you**, set Needs you to **!** under Settings → Look → Layout.
+Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, then its work. A space with one agent is a single row: the agent's title, with the space's name beside it in grey. A space with several agents is a heading with the agents under it. The heading counts the agents that need you. A pi agent whose background subagents are still running shows as working, or as needing you when one of them asks a question. A space with several agents folds them with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished. The button beside **+** collapses or expands them all. To mark an agent that needs you with **!** instead of **Needs you**, set Needs you to **!** under Settings → Look → Layout.
 
 <img src="space-tree/preview.png" width="600" alt="The space tree with the Needs you badge and with the short ! badge">
 

@@ -130,7 +130,7 @@ export class SpaceList {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
-    // The space tree: space id -> its agents' rows (set before each draw), and spaces whose agents are folded.
+    // The space tree: space id -> its agents (AgentList.rows, set before each draw), and spaces whose agents are folded.
     this.agentRows = null;
     try { this.treeFolded = new Set(JSON.parse(localStorage.getItem("tree.folded") ?? "[]")); } catch { this.treeFolded = new Set(); }
     if (checking()) return;
@@ -418,10 +418,14 @@ export class SpaceList {
     const draw = r => {
       const fill = markFill(t, colors[r.w.id]);
       if (collapsed) return this.compact(r, t, fill);
-      // In the tree, a space's agents hang under its row; one child per space keeps activeAt right.
-      const kids = this.agentRows?.get(r.w.id) ?? [];
-      const row = this.row(r, t, fill, fromIndex, sp, kids.length ? this.treeFold(r.w, t) : null);
-      return kids.length && !this.treeFolded.has(r.w.id) ? v_flex().flex_none().child(row).children(kids) : row;
+      // In the tree, a space's only agent shares its row and several hang under it, as do helpers;
+      // one child per space keeps activeAt right.
+      const { solo = null, rows: kids = [], lit = false } = this.agentRows?.get(r.w.id) ?? {};
+      const heads = kids.length > 0 && !solo;
+      const shut = heads && this.treeFolded.has(r.w.id);
+      // One highlight: the space's row takes it only when no row under it has it.
+      const row = this.row(r, t, fill, fromIndex, sp, { solo, fold: heads ? this.treeFold(r.w, t) : null, on: r.w.active && (shut || !lit) });
+      return kids.length && !shut ? v_flex().flex_none().child(row).children(kids) : row;
     };
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
@@ -506,8 +510,9 @@ export class SpaceList {
   // branch goes when the name already says it (a worktree is named after its branch),
   // and master/main go: nearly every space is on one. When the row is full, it
   // and the name both start from their text's width and give way in proportion.
-  gitTail(g, tree, name, t) {
-    const raw = g.branch ?? "detached";
+  // `place`: shown instead, on a row titled by its agent; the repo and branch move to its tooltip.
+  gitTail(g, tree, name, t, place = null) {
+    const raw = g.branch ?? "";
     const fullName = name.toLowerCase();
     const emoji = EMOJI.exec(name)?.[0];
     const label = emoji ? name.slice(emoji.length).trim().toLowerCase() : fullName;
@@ -516,8 +521,9 @@ export class SpaceList {
       return text === fullName || text === label;
     };
     const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
-    const repo = tree || same(g.name) ? "" : g.name;
-    const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
+    const repo = tree || !g.name || same(g.name) ? "" : g.name;
+    const git = [repo, branch].filter(Boolean).join(" \u00b7 ");
+    const where = place ?? git;
     return h_flex()
       .flex_auto()
       .min_w(where ? SIDE_MIN : 0)
@@ -526,7 +532,7 @@ export class SpaceList {
       .items_center()
       .text_size(11.5)
       .text_color(t.dim)
-      .when(Boolean(where), (el) => el.child(div().min_w(0).max_w(110).truncate().tooltip(where).child(where)))
+      .when(Boolean(where), (el) => el.child(div().min_w(0).max_w(110).truncate().tooltip([place, git].filter(Boolean).join(" \u00b7 ")).child(where)))
       .when(g.ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${g.ahead}`)))
       .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
   }
@@ -549,10 +555,13 @@ export class SpaceList {
       .child(svg(`mods/workspace-chrome/chevron-${shut ? "right" : "down"}.svg`).size(11).text_color(t.dim));
   }
 
-  row({ w, i, g, tree }, t, fill, fromIndex, sp, fold = null) {
-    const on = w.active;
+  row({ w, i, g, tree }, t, fill, fromIndex, sp, { solo = null, fold = null, on = w.active } = {}) {
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
+    const name = emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name;
+    // A row shared with the space's agent says the work first, then the space, unless they match.
+    const title = solo?.title ?? name;
+    const place = title.toLowerCase() === name.toLowerCase() ? null : name;
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -590,7 +599,7 @@ export class SpaceList {
         if (from !== null && over === w.id && from !== w.id) {
           const index = spaces().findIndex(s => s.id === w.id);
           if (index !== -1) run("space.move", { id: from, index: index + 1 });
-        } else if (from === w.id) run("space.select", { id: w.id });
+        } else if (from === w.id) solo ? run("pane.focus", { pane: solo.pane }) : run("space.select", { id: w.id });
         cx.notify();
       })
       .on_mouse_down("right", () => this.menu(w))
@@ -602,8 +611,11 @@ export class SpaceList {
           .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on || (solo && !solo.quiet) ? t.foreground : t.muted)
+            .when(Boolean(fold), el => el.text_size(11.5).font_medium())
+            .when(Boolean(solo), el => el.tooltip(title)).child(title))
+          .child(g || place ? this.gitTail(g ?? {}, tree, w.name, t, place) : div().flex_1())
+          .when(Boolean(solo), el => el.child(solo.end))
           .when(Boolean(fold), el => el.child(fold)),
       );
   }
