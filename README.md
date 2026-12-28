@@ -12,6 +12,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Right sidebar](#right-sidebar): a tab strip that switches between panels on the right.
 - [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
 - [Pull requests](#pull-requests): lists the open pull requests in the current space's repository.
+- [Send a thought](#send-a-thought): a key that hands an idea to pi, or to Topiary, while you keep reading.
 
 ```sh
 git clone https://github.com/aglowinthefield/herdr.garden
@@ -274,6 +275,26 @@ It runs `git remote get-url origin` in the space's folder, on the space's machin
 ```
 
 Add it to the [right sidebar](#right-sidebar) as a panel.
+
+## Send a thought
+
+A small text box over whatever you're reading. Type a thought and press Enter: [pi](https://pi.dev) starts on it in a new tab, in the folder of the pane you're in and on that pane's machine, and you stay where you are. The tab belongs to Herdr, so it keeps running after the box closes. Shift+Enter adds a line. Escape, or Enter in an empty box, does nothing.
+
+Start the thought with `later:` to save it as a [Topiary](https://github.com/aglowinthefield/topiary) card instead. The card goes to Triage, where nothing starts it, on the board whose repository has the same `origin` remote as the folder. If there's no such board, or Topiary can't be reached, the box says so and keeps your text.
+
+```sh
+./install.sh thought
+```
+
+Then bind a key in the `global` section of `~/.config/herdr-app/keys.json`. On macOS:
+
+```json
+"cmd-i": "mod.open:thought"
+```
+
+On Windows and Linux, use `ctrl-shift-i`. Herdr picks the key up when you save the file. **Send a thought** in the command palette opens the same box.
+
+It needs `herdr-app` on your `PATH`, `pi` on each machine you start thoughts on, and for `later:`, the `topiary` command on this machine.
 
 ## License
 

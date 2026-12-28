@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Send a thought",
+  "overlay": { "kind": "popup", "at": "top", "offset": 120, "width": 560 },
+  "palette": [{ "title": "Send a thought", "command": "mod.open", "args": { "name": "thought" }, "words": "idea question later agent" }]
+}
