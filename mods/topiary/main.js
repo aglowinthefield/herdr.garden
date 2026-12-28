@@ -1,17 +1,13 @@
 // Running, waiting, Ready and Triage cards on every board, from `topiary running --json`.
 // The CLI owns the server address (TOPIARY_URL) and the rules for what counts; this mod only draws them.
-// Then the recurring agent loops of the machine named in the shared value `topiary.loops`, from `sched --loops` there.
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { checking, exec, nextCommand, notify, panes, setShared, shared, spaces, theme, window } from "herdr";
+import { checking, exec, nextCommand, notify, panes, spaces, theme, window } from "herdr";
 import { GROW } from "./grow.js";
-import { loopRows } from "./loops.js";
-import { arrivals, displayTitle, rows, spaceRepos } from "./running.js";
+import { arrivals, displayTitle, loopRows, rows, spaceRepos } from "./running.js";
 
 // Each poll starts a node process and reads every card, so poll only as often as a run's tool changes.
 const POLL_MS = 10000;
-// Loops run nightly or weekly, so their facts can be a minute old.
-const LOOPS_POLL_MS = 60000;
 // More cards than this arriving at once (the first poll after a long sleep) get one toast between them.
 const TOASTS = 3;
 
@@ -43,8 +39,6 @@ export default class Topiary extends View {
     this.view = null;
     this.error = null;
     this.loading = false;
-    this.loops = null;
-    this.loadingLoops = false;
     this.frame = 0;
     this.growing = false;
     this.folded = {
@@ -57,22 +51,17 @@ export default class Topiary extends View {
     try { this.known = JSON.parse(localStorage.getItem("waiting") ?? "null"); } catch { this.known = null; }
     if (checking()) return;
     // A toast's click comes back as "open <board> <card>", or "open" for the board's home page.
-    // "loops <machine>" names the machine whose loops to list, and "loops" alone hides them.
     cx.spawn(async () => {
       for (;;) {
         const command = await nextCommand();
-        const loops = command.match(/^loops(?: (\S+))?$/);
-        if (loops) setShared("topiary.loops", loops[1] ?? null); // the next tick reads them
         const open = command.match(/^open(?: (.+) (\S+))?$/);
         if (open) this.open(open[2] ? { board: open[1], id: open[2] } : null);
       }
     });
     this.load(cx);
-    this.loadLoops(cx);
     cx.timer.every(POLL_MS, (cx) => {
       if (window()?.visible === false) return;
       this.load(cx);
-      this.loadLoops(cx);
     });
     // Herdr shows only a GIF's first frame, so the grow mark steps through its sprite sheet here.
     // Every tick redraws the window, so it ticks only while a card or loop is running and the window shows.
@@ -98,30 +87,6 @@ export default class Topiary extends View {
         this.error = String(e?.message ?? e);
       }
       this.loading = false;
-      cx.notify();
-    });
-  }
-
-  // Reads the loops over the connection Herdr already holds to their machine. Unlike the cards, a failed
-  // read replaces the last one: an old "finished" would pass for a healthy loop.
-  loadLoops(cx) {
-    const machine = shared("topiary.loops");
-    const recent = this.loops?.machine === machine && Date.now() - this.loops.at < LOOPS_POLL_MS;
-    if (!machine || this.loadingLoops || recent) return;
-    this.loadingLoops = true;
-    cx.spawn(async (cx) => {
-      let read;
-      try {
-        const r = await exec("sched", ["--loops"], { on: machine, timeout: 20000 });
-        if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").at(-1) || `sched exited ${r.code}`);
-        read = { loops: JSON.parse(r.stdout).loops };
-        // Facts of the wrong shape throw here, where they become an error, and not while drawing the panel.
-        loopRows({ ...read, at: Date.now() }, Date.now());
-      } catch (e) {
-        read = { error: `Can't check ${machine}: ${String(e?.message ?? e).replace(/^`herdr\.exec`: /, "")}` };
-      }
-      this.loops = { ...read, machine, at: Date.now() };
-      this.loadingLoops = false;
       cx.notify();
     });
   }
@@ -216,9 +181,8 @@ export default class Topiary extends View {
       if (r.tone === "quiet") return laneMark({ blocked: true });
       return mark({ label: { failed: "Failed", down: "Interrupted", missed: "CI failing" }[r.kind], tone: r.tone });
     };
-    const machine = shared("topiary.loops");
-    const read = this.loops?.machine === machine ? this.loops : null;
-    const loops = machine ? loopRows(read, Date.now()) : null;
+    // Unlike the cards, loops go when Topiary can't be reached: an old "finished" would pass for a healthy loop.
+    const loops = this.error ? null : loopRows(this.view);
     this.growing = running.length > 0 || Boolean(!this.folded.loops && loops?.rows.some((r) => r.running));
 
     const list = [
@@ -232,7 +196,7 @@ export default class Topiary extends View {
       ] : []),
       ...section("triage", "Triage", triage, t.foreground, laneMark),
       ...(loops?.note ? [
-        header("Loops", "", read?.error ? t.blocked : t.foreground),
+        header("Loops", "", t.foreground),
         div().px(8).flex_none().whitespace_normal().text_size(11).line_height("14px").text_color(t.muted).child(loops.note),
       // The heading turns red with a broken loop, so folding the section can't hide one.
       ] : section("loops", "Loops", loops?.rows, loops?.rows.some((r) => r.tone === "wrong") ? t.blocked : t.foreground, loopMark)),

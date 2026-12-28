@@ -1,7 +1,7 @@
 process.env.TZ = "UTC";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { age, arrivals, displayTitle, elapsed, rows, spaceRepos, step, when } from "./running.js";
+import { age, arrivals, displayTitle, elapsed, loopRows, rows, spaceRepos, step, when } from "./running.js";
 
 const now = Date.parse("2026-12-02T21:00:00Z");
 
@@ -107,4 +107,13 @@ test("arrivals are the cards that weren't waiting last time, and none on the fir
   assert.deepEqual(arrivals(null, waiting), []);
   assert.deepEqual(arrivals(["a"], waiting), [{ id: "b" }]);
   assert.deepEqual(arrivals(["a", "b", "gone"], waiting), []);
+});
+
+test("loops come as Topiary judged them, and none without its list", () => {
+  assert.equal(loopRows(null), null);
+  assert.equal(loopRows({ active: [] }), null);
+  const loops = { note: "", rows: [{ name: "tidy", kind: "running", tone: "quiet", state: "Mail: running for 4m", also: "2 waiting for you", detail: ["Finished 8h ago", "Mail: running for 4m", "2 waiting for you"] }] };
+  assert.deepEqual(loopRows({ loops }), { note: "", rows: [
+    { id: "tidy", title: "tidy", repo: "Mail: running for 4m · 2 waiting for you", kind: "running", tone: "quiet", running: true, tip: "tidy\nFinished 8h ago\nMail: running for 4m\n2 waiting for you" },
+  ] });
 });

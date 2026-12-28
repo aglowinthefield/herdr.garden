@@ -133,6 +133,23 @@ export function rows(view, now, here = new Set()) {
   };
 }
 
+// The Loops section, or null when Topiary's server lists none. Topiary judges the loops (server/loops.ts there).
+export function loopRows(view) {
+  if (!view?.loops) return null;
+  return {
+    note: view.loops.note,
+    rows: view.loops.rows.map((l) => ({
+      id: l.name,
+      title: l.name,
+      repo: [l.state, l.also].filter(Boolean).join(" · "),
+      kind: l.kind,
+      tone: l.tone,
+      running: l.kind === "running",
+      tip: [l.name, ...l.detail].join("\n"),
+    })),
+  };
+}
+
 // Waiting rows that weren't waiting last time. With nothing known yet (the first poll ever), none are new.
 export function arrivals(known, waiting) {
   if (!Array.isArray(known)) return [];
