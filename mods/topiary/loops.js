@@ -9,7 +9,7 @@ const START_MS = 60000;
 const STALE_MS = 3 * 60000;
 
 // A row speaks for its worst half. A half that is off or new stays behind a healthy one, in the tooltip.
-const WORST = ["unknown", "failed", "down", "missed", "running", "ok", "never", "off"];
+const WORST = ["unknown", "failed", "down", "missed", "running", "queued", "ok", "never", "off"];
 const WRONG = ["unknown", "failed", "down", "missed"];
 
 const time = (iso) => Date.parse(iso ?? "");
@@ -17,9 +17,11 @@ const time = (iso) => Date.parse(iso ?? "");
 // A half's state and how to say it.
 function state(l, now) {
   if (l.error) return ["unknown", `can't check, ${l.error}`];
+  // A run started by hand counts, even with the timer off.
+  if (l.running) return ["running", `running for ${age(l.running, now)}`];
   if (l.off) return ["off", "stopped by its off rule"];
+  if (l.queued) return ["queued", "waiting its turn"];
   if (!l.enabled) return ["off", "switched off"];
-  if (l.running) return ["running", "running now"];
   if (l.failed && !(time(l.finished) > time(l.failed))) return ["failed", `failed ${age(l.failed, now)} ago`];
   if (l.down) return ["down", `can't run, down for ${age(l.down, now)}`];
   // Runs are owed from the last finish, or for a loop with none from when it was written, and only once it was started.
@@ -43,7 +45,7 @@ export function loopRows(read, now) {
       const ahead = kind !== "off" && time(l.next) > now;
       return {
         kind,
-        finished: time(l.finished) || 0,
+        since: time(l.running ?? l.finished) || 0,
         text,
         half: l.half,
         next: ahead ? `next in ${age(new Date(now).toISOString(), time(l.next))}` : "",
@@ -51,19 +53,22 @@ export function loopRows(read, now) {
           .filter(Boolean).join(" · "),
       };
     });
-    // Between equals, the loop last finished when its later half did.
-    const worst = halves.reduce((a, b) => ((WORST.indexOf(b.kind) - WORST.indexOf(a.kind) || a.finished - b.finished) < 0 ? b : a));
-    // The half is named only when the other one is in a different state.
-    const named = worst.half && halves.some((h) => h.kind !== worst.kind);
+    // Between equals, the later half speaks: the last to finish, or the one that just took over the run.
+    const worst = halves.reduce((a, b) => ((WORST.indexOf(b.kind) - WORST.indexOf(a.kind) || a.since - b.since) < 0 ? b : a));
+    // The half is named when it is running, or when the other one is in a different state.
+    const named = worst.half && (worst.kind === "running" || halves.some((h) => h.kind !== worst.kind));
     const open = read.loops.filter((l) => l.name === name).reduce((n, l) => n + l.open, 0);
+    // A broken half keeps the row, and a run of the other half comes second.
+    const active = worst.kind === "running" ? null : halves.find((h) => h.kind === "running");
     const wrong = WRONG.includes(worst.kind);
     const waiting = open ? `${open} waiting for you` : "";
     return {
       id: name,
       title: name,
-      // The line holds two facts: what needs you comes before when it runs next.
-      repo: [capital(named ? `${worst.half}: ${worst.text}` : worst.text), waiting || worst.next].filter(Boolean).join(" · "),
+      // The line holds two facts: a run in progress, then what needs you, come before when it runs next.
+      repo: [capital(named ? `${worst.half}: ${worst.text}` : worst.text), active ? `${active.half} ${active.text}` : waiting || worst.next].filter(Boolean).join(" · "),
       kind: worst.kind,
+      running: worst.kind === "running",
       tone: wrong ? "wrong" : open ? "you" : "quiet",
       tip: [name, ...halves.map((h) => h.tip), waiting].filter(Boolean).join("\n"),
     };

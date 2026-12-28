@@ -12,7 +12,7 @@ spacing:
 
 Mods inherit the desktop app's layout colors and type. Theme packs set the terminal palette; Herdr derives the surrounding colors from it.
 
-The right sidebar switches panels with a tab strip. The open tab shows its icon and name and the others show only their icon, so a panel needs no heading of its own. In the Topiary panel, give the card title up to two lines and put the repository below it in muted text. Keep leading issue references in the tooltip so the title starts with the work. Under Ready, show cards without unfinished dependencies first and fold the rest by default. Loops come last. A healthy, new or switched-off loop gets a dim clock, and one waiting for your answer gets the ring a card has when it needs your judgement. Red always means a broken loop.
+The right sidebar switches panels with a tab strip. The open tab shows its icon and name and the others show only their icon, so a panel needs no heading of its own. In the Topiary panel, give the card title up to two lines and put the repository below it in muted text. Keep leading issue references in the tooltip so the title starts with the work. Under Ready, show cards without unfinished dependencies first and fold the rest by default. Loops come last. A healthy, new or switched-off loop gets a dim clock, and one waiting for your answer gets the ring a card has when it needs your judgement. One that is running gets the growing mark of a running card. Red always means a broken loop.
 
 In Space tree, a row's main text is the work and its dim text is where the work lives. A space gets a heading only when it groups several agents. One row at a time has the selected fill.
 

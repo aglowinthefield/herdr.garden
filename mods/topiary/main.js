@@ -75,7 +75,7 @@ export default class Topiary extends View {
       this.loadLoops(cx);
     });
     // Herdr shows only a GIF's first frame, so the grow mark steps through its sprite sheet here.
-    // Every tick redraws the window, so it ticks only while a card is running and the window shows.
+    // Every tick redraws the window, so it ticks only while a card or loop is running and the window shows.
     cx.timer.every(GROW.ms, (cx) => {
       if (!this.growing || !window()?.visible) return;
       this.frame = (this.frame + GROW.step) % GROW.frames;
@@ -152,7 +152,6 @@ export default class Topiary extends View {
     const tab = space?.tabs.find((tab) => tab.active)?.id;
     const here = spaceRepos(space, panes().filter((p) => p.tab === tab).map((p) => p.cwd));
     const { running, waiting, ready, triage, queued } = rows(this.view, Date.now(), here);
-    this.growing = running.length > 0;
 
     // The gap above a header is margin, so a foldable header's hover fill stays centred on its label.
     const header = (label, count, color) => h_flex()
@@ -211,13 +210,16 @@ export default class Topiary extends View {
       : mark(r);
 
     // A loop that needs nothing gets the dim clock. A failed one gets a failed card's cross, an outage the plug, a missed run the triangle.
+    // One that is running grows like a running card.
     const loopMark = (r) => {
+      if (r.running) return grow(r);
       if (r.tone === "quiet") return laneMark({ blocked: true });
       return mark({ label: { failed: "Failed", down: "Interrupted", missed: "CI failing" }[r.kind], tone: r.tone });
     };
     const machine = shared("topiary.loops");
     const read = this.loops?.machine === machine ? this.loops : null;
     const loops = machine ? loopRows(read, Date.now()) : null;
+    this.growing = running.length > 0 || Boolean(!this.folded.loops && loops?.rows.some((r) => r.running));
 
     const list = [
       header("Running", running.length, t.working),

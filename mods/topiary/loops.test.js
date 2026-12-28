@@ -6,7 +6,7 @@ import { loopRows } from "./loops.js";
 const now = Date.parse("2026-12-02T12:00:00Z");
 // A nightly loop that ran at 03:00 and finished at 03:10.
 const nightly = (fields) => ({
-  name: "tidy", half: "", enabled: true, off: false, running: false, failed: null, down: null, started: "2026-11-01T00:00:00Z", open: 0, error: null,
+  name: "tidy", half: "", enabled: true, off: false, running: null, queued: false, failed: null, down: null, started: "2026-11-01T00:00:00Z", open: 0, error: null,
   last: "2026-12-02T03:00:00Z", next: "2026-12-03T03:00:00Z", finished: "2026-12-02T03:10:00Z", written: "2026-11-01T00:00:00Z", ...fields,
 });
 const read = (...loops) => loopRows({ at: now, loops }, now);
@@ -31,11 +31,33 @@ test("a due run with no finish is missed, once it has had time to start", () => 
   const finished = "2026-12-01T03:10:00Z";
   assert.deepEqual(shows(row(nightly({ finished }))), ["missed", "wrong", "Missed its run 9h ago · next in 15h"]);
   assert.equal(row(nightly({ finished, last: "2026-12-02T11:58:00Z" })).kind, "ok");
-  assert.equal(row(nightly({ finished, running: true })).kind, "running");
+  assert.equal(row(nightly({ finished, running: "2026-12-02T11:50:00Z" })).kind, "running");
   assert.equal(row(nightly({ next: "2026-12-02T09:00:00Z" })).kind, "missed", "the timer is stuck in the past");
   assert.equal(row(nightly({ finished, started: "2026-12-02T08:00:00Z" })).kind, "ok", "it was off for that run and resumed since");
   // Enabling the timer stamped it as fired, a second after the link was made.
   assert.equal(row(nightly({ finished, started: "2026-12-02T02:59:59Z" })).kind, "ok");
+});
+
+test("a run in progress says how long it has been going, whoever started it", () => {
+  const running = "2026-12-02T11:20:00Z";
+  assert.deepEqual(shows(row(nightly({ running }))), ["running", "quiet", "Running for 40m · next in 15h"]);
+  assert.equal(row(nightly({ running, enabled: false, next: null })).repo, "Running for 40m", "by hand, with its timer off");
+  assert.equal(row(nightly({ running, open: 2 })).repo, "Running for 40m · 2 waiting for you");
+  assert.equal(row(nightly({ running, failed: "2026-12-02T03:20:00Z" })).kind, "running", "a new run replaces the last failure");
+});
+
+test("a run names its half, and the half waiting its turn is neither missed nor finished", () => {
+  const running = "2026-12-02T11:20:00Z", old = "2026-12-01T03:10:00Z";
+  const web = (fields) => nightly({ half: "Web", ...fields }), mail = (fields) => nightly({ half: "Mail", ...fields });
+  const first = row(web({ running }), mail({ queued: true, finished: old }));
+  assert.equal(first.repo, "Web: running for 40m · next in 15h");
+  assert.match(first.tip, /Mail: waiting its turn/);
+  assert.deepEqual(shows(row(web(), mail({ queued: true, finished: old }))), ["queued", "quiet", "Mail: waiting its turn · next in 15h"]);
+  assert.equal(row(web(), mail({ running, finished: old })).repo, "Mail: running for 40m · next in 15h");
+  // A handover caught mid-read: both halves look as if they are running.
+  assert.equal(row(web({ running }), mail({ running: "2026-12-02T11:59:00Z" })).repo, "Mail: running for 1m · next in 15h");
+  assert.equal(row(web({ enabled: false, next: null }), mail({ enabled: false, next: null, queued: true })).repo, "Mail: waiting its turn");
+  assert.equal(row(web({ running }), mail({ failed: "2026-12-02T03:20:00Z" })).repo, "Mail: failed 8h ago · Web running for 40m");
 });
 
 test("an outage is its own state, even when the run around it finished", () => {
