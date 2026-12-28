@@ -11,6 +11,9 @@ const POLL_MS = 10000;
 // More cards than this arriving at once (the first poll after a long sleep) get one toast between them.
 const TOASTS = 3;
 
+// On Windows npm installs the CLI as topiary.cmd, and exec finds a .cmd file only by its full name.
+const topiary = (args, options) => exec(window()?.platform === "windows" ? "topiary.cmd" : "topiary", args, options);
+
 // The system's UI font (San Francisco on a Mac), so the list reads like the rest of the OS.
 const FONT = ".AppleSystemUIFont";
 
@@ -69,7 +72,7 @@ export default class Topiary extends View {
     this.loading = true;
     cx.spawn(async (cx) => {
       try {
-        const r = await exec("topiary", ["running", "--json"], { timeout: POLL_MS - 1000 });
+        const r = await topiary(["running", "--json"], { timeout: POLL_MS - 1000 });
         if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").at(-1) || `topiary exited ${r.code}`);
         this.view = JSON.parse(r.stdout);
         this.error = null;
@@ -98,7 +101,7 @@ export default class Topiary extends View {
   }
 
   open(row) {
-    exec("topiary", row ? ["open", row.id, "--board", row.board] : ["open"]).then(
+    topiary(row ? ["open", row.id, "--board", row.board] : ["open"]).then(
       (r) => { if (r.code !== 0) throw new Error(r.stderr.trim()); },
     ).catch((e) => notify({ title: "Couldn't open the card", body: String(e?.message ?? e), level: "error" }));
   }
