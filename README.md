@@ -257,10 +257,10 @@ Below the cards, **Loops** lists the recurring agent jobs Topiary knows about. E
 Above the cards, **Desk** lists what a [pi](https://pi.dev) session named `Desk` says is waiting for you: each item's number, its title, and whether it is a decision or something to do. Herdr finds the session on any of your machines by the title pi gives its terminal, and reads `~/.local/state/desk/items.json` there with `head` every 10 seconds while the window is visible, so the session has to keep that file current:
 
 ```json
-{ "terminal": "t9", "written": "2026-12-02T20:50:00Z", "items": [{ "id": "1a", "kind": "decision", "title": "Keep both export formats?" }] }
+{ "terminal": "t9", "written": "2026-12-02T20:50:00Z", "items": [{ "id": "1a", "kind": "decision", "priority": "now", "title": "Keep both export formats?" }] }
 ```
 
-`terminal` is the session's `$HC_TERMINAL_ID`, and `kind` is `decision` or `do`. A new session should delete the file first, in case it starts in the same terminal as the last one. If the file can't be read, is over 12 hours old or came from another terminal, the section says so and shows no items. Without a live Desk, it isn't there.
+`terminal` is the session's `$HC_TERMINAL_ID`, and `kind` is `decision` or `do`. `priority` is `now`, `next` or `whenever`: items show in those groups, sorted by number in each, and an item without one comes first. A new session should delete the file first, in case it starts in the same terminal as the last one. If the file can't be read, is over 12 hours old or came from another terminal, the section says so and shows no items. Without a live Desk, it isn't there.
 
 It needs the `topiary` command on your `PATH`, set up to reach your server (`TOPIARY_URL`).
 

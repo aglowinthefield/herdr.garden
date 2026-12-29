@@ -1,7 +1,7 @@
 // The Desk section: what waits for you, as the pi session named Desk last wrote it to FILE on its own machine.
 import { age, when } from "./running.js";
 
-// In the home folder. { terminal, written, items: [{ id, kind: "decision" | "do", title }] }
+// In the home folder. { terminal, written, items: [{ id, kind: "decision" | "do", priority?: "now" | "next" | "whenever", title }] }
 export const FILE = ".local/state/desk/items.json";
 // A Desk lasts one sitting, so a list older than this has been forgotten.
 const STALE_MS = 12 * 3600000;
@@ -10,7 +10,11 @@ const READ_MS = 60000;
 // How far ahead another machine's clock may run. A list from further in the future would never get old.
 const SKEW_MS = 5 * 60000;
 const KINDS = new Map([["decision", "Decision"], ["do", "To do"]]);
-const isItem = (i) => KINDS.has(i?.kind) && typeof i.id === "string" && /^\d+[a-z]?$/.test(i.id)
+// In the order they show. A list from before priorities has none, and shows without groups.
+const PRIORITIES = [undefined, "now", "next", "whenever"];
+const GROUPS = [undefined, "Now", "Next", "Whenever"];
+const rank = (i) => PRIORITIES.indexOf(i.priority);
+const isItem = (i) => KINDS.has(i?.kind) && rank(i) >= 0 && typeof i.id === "string" && /^\d+[a-z]?$/.test(i.id)
   && typeof i.title === "string" && i.title.trim();
 
 // The live Desks, as { machine, terminal }. pi's title is "π - <session> - <folder>".
@@ -40,8 +44,9 @@ export function deskRows(desk, read, now) {
   if (old > STALE_MS) return none(`Desk's list is old, from ${age(list.written, now)} ago`);
   return {
     note: list.items.length ? null : "Nothing waits for you",
-    rows: list.items.sort((a, b) => parseInt(a.id, 10) - parseInt(b.id, 10) || (a.id < b.id ? -1 : 1)).map((i) => ({
+    rows: list.items.sort((a, b) => rank(a) - rank(b) || parseInt(a.id, 10) - parseInt(b.id, 10) || (a.id < b.id ? -1 : 1)).map((i) => ({
       id: i.id,
+      group: GROUPS[rank(i)],
       title: i.title,
       repo: KINDS.get(i.kind),
       tip: [`${i.id}. ${i.title}`, `${KINDS.get(i.kind)} · list written ${when(list.written, now)}`].join("\n"),

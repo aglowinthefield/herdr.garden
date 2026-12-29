@@ -153,14 +153,14 @@ export default class Topiary extends View {
       .child(div().text_color(color).child(label))
       .child(div().text_color(t.muted).child(String(count)));
 
-    // The title can use two full-width lines. The repo sits below; the tooltip keeps the full title and status.
+    // The title can use two full-width lines, or all it needs in Desk's list, where it can end in a deadline. The repo sits below; the tooltip keeps the full title and status.
     const row = (section, r, mark) => h_flex()
       .id(`tp-${section}-${r.id}`).px(8).py(4).gap(8).flex_none().items_start().rounded(8)
       .when(Boolean(r.board), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => this.open(r)))
       .tooltip(r.tip)
       .child(div().size(16).flex_none().flex().items_center().justify_center().child(mark))
       .child(v_flex().flex_1().min_w(0)
-        .child(div().w_full().line_height("16px").max_h(32).overflow_hidden().whitespace_normal()
+        .child(div().w_full().line_height("16px").whitespace_normal().when(section !== "desk", (el) => el.max_h(32).overflow_hidden())
           .text_color(t.foreground).child(displayTitle(r.title)))
         .child(div().truncate().text_size(11).line_height("12px").text_color(t.muted).child(r.repo)));
 
@@ -220,6 +220,8 @@ export default class Topiary extends View {
     ];
     // The number is what you answer with, so it takes the mark's place.
     const number = (r) => div().text_size(11).text_color(t.muted).child(r.id);
+    // In line with the titles, so it reads as part of the section.
+    const groupName = (name) => div().pl(32).pt(6).pb(2).flex_none().text_size(11).font_medium().text_color(t.muted).child(name);
     // Each Desk's rows sit under its own id, since two Desks can both have an item 1. They fold together.
     const live = findDesks(terminals());
     // A new Desk can open in the terminal of one that closed, and must not start with its list.
@@ -232,7 +234,13 @@ export default class Topiary extends View {
       const label = all.length > 1 ? `Desk on ${machine ?? "this computer"}` : "Desk";
       const { rows, note } = deskRows({ terminal }, this.desks.get(`${machine}/${terminal}`), Date.now());
       return v_flex().id(`tp-desk-${machine}/${terminal}`).flex_none()
-        .children(note ? noted(label, note) : section("desk", label, rows, t.foreground, number));
+        .children(note ? noted(label, note) : [
+          foldHeader("desk", label, rows.length, t.foreground),
+          ...(this.folded.desk ? [] : rows.flatMap((r, i) => [
+            ...(r.group && r.group !== rows[i - 1]?.group ? [groupName(r.group)] : []),
+            row("desk", r, number(r)),
+          ])),
+        ]);
     });
 
     const list = [

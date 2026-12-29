@@ -30,6 +30,13 @@ test("items sort by number, then letter, whatever order Desk wrote them in", () 
   assert.deepEqual(deskRows(desk, read(list({ items })), now).rows.map((r) => r.id), ["2a", "2b", "2c", "7", "9", "13", "25b", "28"]);
 });
 
+test("priority groups come in order, each sorted by number, and an item with no priority comes first", () => {
+  const items = [["9", "whenever"], ["13", "now"], ["2b", "next"], ["2a", "whenever"], ["7", "now"], ["1"]]
+    .map(([id, priority]) => ({ id, priority, kind: "do", title: "x" }));
+  assert.deepEqual(deskRows(desk, read(list({ items })), now).rows.map((r) => [r.group, r.id]),
+    [[undefined, "1"], ["Now", "7"], ["Now", "13"], ["Next", "2b"], ["Whenever", "2a"], ["Whenever", "9"]]);
+});
+
 test("an empty list says so", () => {
   assert.deepEqual(deskRows(desk, read(list({ items: [] })), now), { rows: [], note: "Nothing waits for you" });
 });
@@ -44,6 +51,7 @@ test("a list that isn't current shows why and no rows", () => {
     [read(list({ items: [{ id: { toString: 0 }, kind: "do", title: "x" }] })), /right form/],
     [read(list({ items: [{ id: "one", kind: "do", title: "x" }] })), /right form/],
     [read(list({ items: [{ id: "1", kind: "do", title: "x" }, { id: "1", kind: "do", title: "y" }] })), /right form/],
+    [read(list({ items: [{ id: "1", kind: "do", title: "x", priority: "soon" }] })), /right form/],
     [read(list({ items: [{ id: "1", kind: "constructor", title: "x" }] })), /right form/],
     [read(list({ items: [{ id: "1", kind: { toString: 0 }, title: "x" }] })), /right form/],
     [read(list(), now - 5 * 60000), /Checking/],
