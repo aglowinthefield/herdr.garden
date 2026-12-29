@@ -25,6 +25,11 @@ test("each open item shows its number, its title and what it asks", () => {
   assert.deepEqual(rows.map((r) => [r.id, r.title, r.repo]), [["1a", "Keep both export formats?", "Decision"], ["4", "Try the kiosk build", "To do"]]);
 });
 
+test("items sort by number, then letter, whatever order Desk wrote them in", () => {
+  const items = ["28", "2b", "13", "2a", "9", "25b", "2c", "7"].map((id) => ({ id, kind: "do", title: "x" }));
+  assert.deepEqual(deskRows(desk, read(list({ items })), now).rows.map((r) => r.id), ["2a", "2b", "2c", "7", "9", "13", "25b", "28"]);
+});
+
 test("an empty list says so", () => {
   assert.deepEqual(deskRows(desk, read(list({ items: [] })), now), { rows: [], note: "Nothing waits for you" });
 });

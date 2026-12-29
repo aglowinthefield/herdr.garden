@@ -40,7 +40,7 @@ export function deskRows(desk, read, now) {
   if (old > STALE_MS) return none(`Desk's list is old, from ${age(list.written, now)} ago`);
   return {
     note: list.items.length ? null : "Nothing waits for you",
-    rows: list.items.map((i) => ({
+    rows: list.items.sort((a, b) => parseInt(a.id, 10) - parseInt(b.id, 10) || (a.id < b.id ? -1 : 1)).map((i) => ({
       id: i.id,
       title: i.title,
       repo: KINDS.get(i.kind),
