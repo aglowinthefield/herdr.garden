@@ -1,0 +1,50 @@
+// The Desk section: what waits for you, as the pi session named Desk last wrote it to FILE on its own machine.
+import { age, when } from "./running.js";
+
+// In the home folder. { terminal, written, items: [{ id, kind: "decision" | "do", title }] }
+export const FILE = ".local/state/desk/items.json";
+// A Desk lasts one sitting, so a list older than this has been forgotten.
+const STALE_MS = 12 * 3600000;
+// A read older than this says nothing about now, such as after the Mac slept.
+const READ_MS = 60000;
+// How far ahead another machine's clock may run. A list from further in the future would never get old.
+const SKEW_MS = 5 * 60000;
+const KINDS = new Map([["decision", "Decision"], ["do", "To do"]]);
+const isItem = (i) => KINDS.has(i?.kind) && typeof i.id === "string" && /^\d+[a-z]?$/.test(i.id)
+  && typeof i.title === "string" && i.title.trim();
+
+// The live Desks, as { machine, terminal }. pi's title is "π - <session> - <folder>".
+export const findDesks = (terminals) => terminals
+  .filter((k) => k.state === "live" && /^π - desk - (?!.* - )/i.test(k.title ?? ""))
+  .map(({ address }) => address.includes("/")
+    ? { machine: address.split("/")[0], terminal: address.split("/")[1] }
+    : { machine: null, terminal: address });
+
+// `read` is the last read: when it started (`at`), and the file's `text` or an `error`. Rows appear only for a list this
+// Desk wrote lately; otherwise `note` says why there are none, so an old list never passes for the current one.
+export function deskRows(desk, read, now) {
+  const none = (note) => ({ rows: [], note });
+  if (!read || now - read.at > READ_MS) return none("Checking…");
+  if (/No such file/.test(read.error)) return none("Desk hasn't written its list yet");
+  if (read.error) return none(`Can't read Desk's list: ${read.error}`);
+  let list;
+  try { list = JSON.parse(read.text); } catch {}
+  if (!Array.isArray(list?.items) || typeof list.written !== "string" || !list.items.every(isItem)
+    // You answer by number, so two items can't share one.
+    || new Set(list.items.map((i) => i.id)).size < list.items.length) {
+    return none("Can't read Desk's list: it isn't in the right form");
+  }
+  if (list.terminal !== desk.terminal) return none("Desk hasn't written its list yet");
+  const old = now - Date.parse(list.written);
+  if (!(old > -SKEW_MS)) return none("Can't tell how old Desk's list is");
+  if (old > STALE_MS) return none(`Desk's list is old, from ${age(list.written, now)} ago`);
+  return {
+    note: list.items.length ? null : "Nothing waits for you",
+    rows: list.items.map((i) => ({
+      id: i.id,
+      title: i.title,
+      repo: KINDS.get(i.kind),
+      tip: [`${i.id}. ${i.title}`, `${KINDS.get(i.kind)} · list written ${when(list.written, now)}`].join("\n"),
+    })),
+  };
+}
