@@ -17,9 +17,9 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 
 ## How it behaves
 
-- Clicking an agent focuses its pane. Clicking a helper focuses its pane, or peeks at it when it has none. Clicking a one-agent row focuses that agent; dragging it and right-clicking it act on the space. Pins have no effect in the tree, so it has no pin button.
+- Clicking an agent focuses its pane. On an agent with helpers, clicking its icon or its chevron folds or opens them instead. Clicking a helper focuses its pane, or peeks at it when it has none. Clicking a one-agent row focuses that agent; dragging it and right-clicking it act on the space. Pins have no effect in the tree, so it has no pin button.
 - When a second agent starts in a space, its row becomes the heading in the same place, with the same color.
-- The chevron on a space folds or opens its agents. Folds are kept across restarts, as is a person's choice to show or fold an agent's helpers. Until they choose, Herdr's Helpers option decides, and a helper that needs you always shows.
+- The chevron on a space folds or opens its agents. Folds are kept across restarts, as is a person's choice to show or fold an agent's helpers. Until they choose, Herdr's Helpers option decides, and a helper that needs you opens the list. A list they folded stays folded, and its count takes the color of its most urgent helper: `blocked` when one needs you.
 - An agent seen for the first time takes the core's own `since` time, so one idle for days doesn't read `<1m`.
 - Background subagent runs count. Herdr's status reads only the agent's own report, so pi reads done once its turn ends, even while pi-subagents runs keep going. Those runs are the terminal's other OSC 7501 records (`terminals()[i].records`, `subagents/<run>`). A run waiting on you makes the agent blocked. A running one makes an idle or done agent working. The agent row, the heading's needs-you count, and the folded space glyph (in the tree and on the rail) all use this status. Finished runs don't count, since pi-subagents keeps their records.
 - The layout option `needs_you` sets the blocked badge: `full` (Needs you, the default) or `short` (!). It shows under Settings > Look > Layout as **Needs you**, and changes apply at once.

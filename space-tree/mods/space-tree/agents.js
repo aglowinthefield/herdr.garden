@@ -218,20 +218,20 @@ export class AgentList {
     };
   }
 
-  helperFold(t, a, members, folded, forced) {
+  helperFold(t, a, members, folded) {
     const status = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     return h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
       .text_size(11.5).text_color(folded ? t[status] ?? t.dim : t.dim)
-      .when(!forced, btn => btn.h(18).px(3).rounded(4).cursor_pointer()
-        .hover(s => s.bg(t.hover).text_color(t.foreground))
-        // A space's row acts on mouse up, so a press here must not reach it.
-        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(this.toggleHelpers(a, folded)).tooltip(folded ? "Show helpers" : "Hide helpers"))
+      .h(18).px(3).rounded(4).cursor_pointer()
+      .hover(s => s.bg(t.hover).text_color(t.foreground))
+      // A space's row acts on mouse up, so a press here must not reach it.
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click(this.toggleHelpers(a, folded)).tooltip(folded ? "Show helpers" : "Hide helpers")
       .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11))
       .when(folded, btn => btn.child(String(members.length)));
   }
 
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced) {
+  row(t, a, { label, detail }, members, now, byPriority, folded) {
     const toggle = this.toggleHelpers(a, folded);
     const duration = age(now - this.changed[a.address].at);
     // Under its space in the tree, the machine header above already names the machine.
@@ -251,12 +251,12 @@ export class AgentList {
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .when(Boolean(pic), el => el.child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
-        .when(members.length > 0 && !forced, icon => icon.on_click(toggle))))
+        .when(members.length > 0, icon => icon.on_click(toggle))))
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
         .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
         .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
       .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
-      .when(members.length > 0, el => el.child(this.helperFold(t, a, members, folded, forced)))
+      .when(members.length > 0, el => el.child(this.helperFold(t, a, members, folded)))
       .when(this.hovered === a.address && !this.bySpace, el => el.child(
         div().id(`pin-${a.address}`).p(2).rounded(4).flex_none().text_color(t.dim).cursor_pointer()
           .hover(s => s.bg(t.hover).text_color(t.foreground))
@@ -350,14 +350,15 @@ export class AgentList {
     const choices = helperChoices();
     const family = a => {
       const kids = helpers.get(a.address);
-      const forced = kids.some(k => k.status === "blocked");
-      // Until the person chooses, the layout's option decides; a helper that needs you always shows.
-      const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
-      return { kids, forced, folded, open: folded ? [] : kids };
+      // Until the person chooses, the layout's option decides, and a helper that needs you opens the list.
+      // Folded by choice, it stays folded: the count takes the color of its most urgent helper.
+      const folded = choices[a.address]
+        ?? (layoutOptions().helpers === "folded" && !kids.some(k => k.status === "blocked"));
+      return { kids, folded, open: folded ? [] : kids };
     };
     const draw = members => members.flatMap(({ agent: a }) => {
-      const { kids, forced, folded, open } = family(a);
-      return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced),
+      const { kids, folded, open } = family(a);
+      return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded),
         ...open.map(k => this.subRow(t, a.address, k, shown, listed, byPriority, bySpace ? 52 : 28))];
     });
     if (bySpace) {
@@ -371,11 +372,11 @@ export class AgentList {
         if (members.length > 1) return [space, { solo: null, rows: draw(members),
           lit: members.some(({ agent: a }) => a.focused || helperLit(a)) }];
         const a = members[0].agent;
-        const { kids, forced, folded, open } = family(a);
+        const { kids, folded, open } = family(a);
         const solo = {
           pane: a.pane, title: titles.get(a.address).detail, quiet: a.status === "idle",
           end: h_flex().gap(7).flex_none().items_center()
-            .when(kids.length > 0, el => el.child(this.helperFold(t, a, kids, folded, forced)))
+            .when(kids.length > 0, el => el.child(this.helperFold(t, a, kids, folded)))
             .child(div().text_size(11.5).text_color(t.dim).child(age(now - this.changed[a.address].at)))
             .child(mark(t, a.status)),
         };

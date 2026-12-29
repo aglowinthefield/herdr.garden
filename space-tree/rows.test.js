@@ -17,7 +17,7 @@ const ui = `
 const app = `
   const w = globalThis.herdrFake;
   export const agents = () => w.agents, terminals = () => w.terminals, spaces = () => w.spaces, focused = () => w.focused;
-  export const panes = () => [], machines = () => [], shared = () => undefined, layoutOptions = () => ({}), window = () => null;
+  export const panes = () => [], machines = () => [], shared = () => undefined, layoutOptions = () => w.options ?? {}, window = () => null;
   export const run = (...args) => w.ran.push(args), checking = () => true;
   export const hc = () => {}, exec = () => {}, setShared = () => {}, setAgentOrder = () => {}, openOverlay = () => {}, watchFolder = () => {};
 `;
@@ -38,8 +38,10 @@ const agent = (space, name, more) => ({
 });
 
 // The list as { id, lit, text } rows, top to bottom. `spaces`: id -> { agents, active, name }.
-function draw(spaces, { helpers = [], folded = [], focused = null } = {}) {
+function draw(spaces, { helpers = [], folded = [], focused = null, choices = {}, options = {} } = {}) {
   store.clear();
+  store.set('helpers.folded', JSON.stringify(choices));
+  fake.options = options;
   store.set('tree.folded', JSON.stringify(folded));
   fake.ran = [];
   fake.focused = { agent: focused };
@@ -49,7 +51,7 @@ function draw(spaces, { helpers = [], folded = [], focused = null } = {}) {
     id, name: s.name ?? id, active: Boolean(s.active), tabs: (s.agents ?? []).map((a) => ({ id: a.tab, name: a.address, named: true })),
   }));
   const list = new SpaceList({}, false);
-  list.agentRows = new AgentList({}, false).rows({}, false, true);
+  list.agentRows = new AgentList({}, false).rows({ blocked: 'red' }, false, true);
   const rows = [], text = (el) => el.calls.filter(([k]) => k === 'child' || k === 'children').flatMap(([, c]) => [c].flat())
     .flatMap((c) => typeof c === 'string' ? [c] : c?.calls ? text(c) : []);
   const visit = (el) => {
@@ -113,6 +115,52 @@ test("helpers stay under a shared row, even one folded back when it had several 
     { helpers: [{ address: 'kid', parent: 'lead' }], folded: ['silk'], focused: 'kid' });
   assert.deepEqual(ids(rows), ['space-silk', 'helper-lead-kid']);
   assert.deepEqual(lit(rows), ['helper-lead-kid']);
+});
+
+// The chevron that folds an agent's helpers, wherever it sits in the drawn rows.
+const helperFold = (el) => el.calls.some(([k, id]) => k === 'id' && /^helper-fold-/.test(id)) ? el
+  : el.calls.filter(([k]) => k === 'child' || k === 'children').flatMap(([, c]) => [c].flat()).filter((c) => c?.calls).map(helperFold).find(Boolean);
+
+// Both halves of a click must stop at the chevron, or the row under it acts too.
+const press = (fold) => {
+  let stopped = 0;
+  const cx = { stop_propagation() { stopped += 1; }, notify() {} };
+  fold.calls.find(([k, button]) => k === 'on_mouse_down' && button === 'left')[2]({}, cx);
+  fold.calls.find(([k]) => k === 'on_click')[1]({}, cx);
+  assert.equal(stopped, 2);
+};
+
+test('helpers fold on a click even while one needs you, and the folded count says so', () => {
+  for (const agents of [[agent('silk', 'lead')], [agent('silk', 'lead'), agent('silk', 'other')]]) {
+    const at = (rows) => helperFold(rows.find((r) => r.id === (agents.length > 1 ? 'agent-lead' : 'space-silk')).el);
+    const show = (choices, options) => draw({ silk: { agents } }, { choices, options, helpers: [
+      { address: 'k1', parent: 'lead' }, { address: 'k2', parent: 'lead', status: 'blocked' },
+    ] });
+    const shown = (rows) => ids(rows).filter((id) => id.startsWith('helper-')).length;
+
+    // Untouched, a helper that needs you opens the list, whatever the layout's option.
+    const open = show({}, { helpers: 'folded' });
+    assert.equal(shown(open), 2);
+    press(at(open));
+    const choices = JSON.parse(store.get('helpers.folded'));
+    assert.deepEqual(choices, { lead: true });
+
+    const folded = show(choices);
+    assert.equal(shown(folded), 0);
+    const fold = at(folded);
+    assert.ok(fold.calls.some(([k, v]) => k === 'text_color' && v === 'red'));
+    assert.ok(fold.calls.some(([k, v]) => k === 'child' && v === '2'));
+    press(at(folded));
+    assert.deepEqual(JSON.parse(store.get('helpers.folded')), { lead: false });
+  }
+});
+
+test("the layout's option folds quiet helpers until the person chooses", () => {
+  const shown = (choices, helpers) => draw({ silk: { agents: [agent('silk', 'lead')] } }, { choices, options: { helpers }, helpers: [{ address: 'k1', parent: 'lead' }] }).length - 1;
+  assert.equal(shown({}, 'folded'), 0);
+  assert.equal(shown({ lead: false }, 'folded'), 1);
+  assert.equal(shown({}, 'shown'), 1);
+  assert.equal(shown({ lead: true }, 'shown'), 0);
 });
 
 test('a subagent shows its task, not the run id it is named by', () => {
