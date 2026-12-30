@@ -9,9 +9,7 @@ Customizations for the [Herdr](https://herdr.dev) desktop app. Each one installs
 - [Tab plus](#tab-plus): puts the new-tab button next to the last tab.
 - [Space tree](#space-tree): puts spaces and their agents in one sidebar list.
 - [Petdex pet](#petdex-pet): animates a Petdex pet in the sidebar.
-- [Right sidebar](#right-sidebar): a tab strip that switches between panels on the right.
-- [Topiary](#topiary): lists what Topiary is running and the cards waiting for you.
-- [Pull requests](#pull-requests): lists the open pull requests in the current space's repository.
+- [Right sidebar](#right-sidebar): tabs for what a Desk session says waits for you, your Topiary cards, and your loops.
 - [Send a thought](#send-a-thought): a key that hands an idea to pi, or to Topiary, while you keep reading.
 
 ```sh
@@ -223,16 +221,14 @@ Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter.
 
 ## Right sidebar
 
-A column on the right with a tab strip along its top. Each tab shows one panel: the open tab shows its name, the others show their icon. The Garden layout has two: [Topiary](#topiary) and [Pull requests](#pull-requests). Herdr remembers the open tab.
+A column on the right with three tabs: [Desk](#desk), [Topiary](#topiary) and [Loops](#loops). A tab's count is what waits for you there: Desk's open items, cards that need you, or loops that broke or have answers waiting. Topiary and Loops show `!` when they can't be read. The mod is called `topiary`.
 
 ```sh
-./install.sh right-sidebar
 ./install.sh topiary
-./install.sh pull-requests
 ./install.sh layout garden
 ```
 
-The panels are the `PANELS` list at the top of `scripts/build-layout.mjs`. A panel is a mod, named by its `id`, with a title and the path of its tab icon. To add one, install its mod, add a line to the list, and run `./install.sh layout garden` again.
+Topiary and Loops need the `topiary` command on your `PATH`, set up to reach your server (`TOPIARY_URL`).
 
 To show or hide the sidebar, run **Toggle right sidebar** from the command palette, or bind a key in the `global` section of `keys.json`. On macOS:
 
@@ -246,43 +242,27 @@ On Windows and Linux, Ctrl+Alt is AltGr on many keyboards, so use another chord:
 "ctrl-shift-r": "layout.toggle:right-sidebar"
 ```
 
-## Topiary
+### Desk
 
-The sidebar shows what [Topiary](https://github.com/aglowinthefield/topiary) is running across all boards, then the cards that need you, most urgent first. Cards at the same step sort by repository, then longest waiting. Hover for the full title, issue reference, and status. Click to open the card in the browser. Topiary sends a toast when a card comes to need you.
-
-Expand **Ready** or **Triage** to see cards for your current repository first. Ready cards with unfinished dependencies stay folded under **Waiting on dependencies** until you expand them. The sidebar runs `topiary running --json` every 10 seconds while the window is visible. Topiary servers that omit Ready and Triage from the response show only Running and Needs you.
-
-Below the cards, **Loops** lists the recurring agent jobs Topiary knows about. Each row says when the job last finished and when it runs next, or how long it has been running, or that it failed, missed its run, or has answers waiting for you. A job that is new, switched off or healthy stays grey, and a running one has the growing mark of a running card. The section shows only when Topiary's server lists loops, which you turn on [there](https://github.com/aglowinthefield/topiary/blob/main/docs/server.md#loops). If Topiary can't be reached, it goes.
-
-Above the cards, **Desk** lists what a [pi](https://pi.dev) session named `Desk` says is waiting for you: each item's number, its title, and an icon: a question mark for a decision, an empty box for something to do. Herdr finds the session on any of your machines by the title pi gives its terminal, and reads `~/.local/state/desk/items.json` there with `head` every 10 seconds while the window is visible, so the session has to keep that file current:
+What a [pi](https://pi.dev) session named `Desk` says is waiting for you, in groups by priority: each item's number, its title, and an icon: a question mark for a decision, an empty box for something to do. Herdr finds the session on any of your machines by the title pi gives its terminal, and reads `~/.local/state/desk/items.json` there with `head` every 10 seconds while the window is visible, so the session has to keep that file current:
 
 ```json
 { "terminal": "t9", "written": "2026-12-02T20:50:00Z", "items": [{ "id": "1a", "kind": "decision", "priority": "now", "title": "Keep both export formats?" }] }
 ```
 
-`terminal` is the session's `$HC_TERMINAL_ID`, and `kind` is `decision` or `do`. `priority` is `now`, `next` or `whenever`: items show in those groups, sorted by number in each, and an item without one comes first. A new session should delete the file first, in case it starts in the same terminal as the last one. If the file can't be read, is over 12 hours old or came from another terminal, the section says so and shows no items. Without a live Desk, it isn't there.
+`terminal` is the session's `$HC_TERMINAL_ID`, and `kind` is `decision` or `do`. `priority` is `now`, `next` or `whenever`: items show in those groups, sorted by number in each, and an item without one comes first. A new session should delete the file first, in case it starts in the same terminal as the last one. If the file can't be read, is over 12 hours old or came from another terminal, the tab says so and shows no items.
 
-It needs the `topiary` command on your `PATH`, set up to reach your server (`TOPIARY_URL`).
+### Topiary
 
-```sh
-./install.sh topiary
-```
+What [Topiary](https://github.com/aglowinthefield/topiary) is running across all boards, then the cards that need you, most urgent first. Cards at the same step sort by repository, then longest waiting. Hover for the full title, issue reference, and status. Click to open the card in the browser. Topiary sends a toast when a card comes to need you.
 
-Add it to the [right sidebar](#right-sidebar) as a panel.
+Expand **Ready** or **Triage** to see cards for your current repository first. Ready cards with unfinished dependencies stay folded under **Waiting on dependencies** until you expand them. The sidebar runs `topiary running --json` every 10 seconds while the window is visible. Topiary servers that omit Ready and Triage from the response show only Running and Needs you.
 
 `scripts/build-grow.mjs` draws the grow mark's sprite sheets from a port of Topiary's `src/grow.tsx`, in its light and dark colours.
 
-## Pull requests
+### Loops
 
-The panel lists the open pull requests in the GitHub repository of the space you're looking at: yours first, then the ones asking for your review or your team's, then everyone else's (folded until you open them). Each row's mark shows failing checks, requested changes, running checks, an approval, or passing checks, in that order of precedence. Drafts show dimmed. Click a row to open it in the browser.
-
-It runs `git remote get-url origin` in the space's folder, on the space's machine, then asks GitHub through `gh` on this machine, so only this machine needs `gh auth login`. It asks once a minute while the window is visible, with one GraphQL request (one point of GitHub's hourly 5,000) for up to 50 pull requests, and again when you switch to a repository it last asked about more than 15 seconds ago.
-
-```sh
-./install.sh pull-requests
-```
-
-Add it to the [right sidebar](#right-sidebar) as a panel.
+The recurring agent jobs Topiary knows about. Each row says when the job last finished and when it runs next, or how long it has been running, or that it failed, missed its run, or has answers waiting for you. A job that is new, switched off or healthy stays grey, and a running one has the growing mark of a running card. Topiary's server lists loops once you turn them on [there](https://github.com/aglowinthefield/topiary/blob/main/docs/server.md#loops). If Topiary can't be reached, the tab shows none.
 
 ## Send a thought
 

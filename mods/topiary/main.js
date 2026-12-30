@@ -1,6 +1,6 @@
-// Running, waiting, Ready and Triage cards on every board, from `topiary running --json`.
+// The right sidebar, in three tabs: what a live pi session named Desk says waits for you (desk.js), the cards on every
+// Topiary board, and Topiary's loops. Cards and loops come from `topiary running --json`.
 // The CLI owns the server address (TOPIARY_URL) and the rules for what counts; this mod only draws them.
-// Above them, the open items of a live pi session named Desk (desk.js).
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, exec, home, nextCommand, notify, panes, spaces, terminals, theme, window } from "herdr";
@@ -45,13 +45,12 @@ export default class Topiary extends View {
     this.growing = false;
     this.desks = new Map(); // each live Desk's last read
     this.asked = new Map(); // when its newest read started
+    this.tab = localStorage.getItem("tab") ?? "desk";
     this.folded = {
-      desk: localStorage.getItem("folded-desk") === "1",
       waiting: localStorage.getItem("folded") === "1",
       ready: localStorage.getItem("folded-ready") !== "0",
       dependencies: localStorage.getItem("folded-dependencies") !== "0",
       triage: localStorage.getItem("folded-triage") !== "0",
-      loops: localStorage.getItem("folded-loops") === "1",
     };
     try { this.known = JSON.parse(localStorage.getItem("waiting") ?? "null"); } catch { this.known = null; }
     if (checking()) return;
@@ -213,17 +212,11 @@ export default class Topiary extends View {
     };
     // Unlike the cards, loops go when Topiary can't be reached: an old "finished" would pass for a healthy loop.
     const loops = this.error ? null : loopRows(this.view);
-    this.growing = running.length > 0 || Boolean(!this.folded.loops && loops?.rows.some((r) => r.running));
+    this.growing = this.tab === "topiary" ? running.length > 0 : Boolean(this.tab === "loops" && loops?.rows.some((r) => r.running));
 
-    const noted = (label, note) => [
-      header(label, "", t.foreground),
-      div().px(8).flex_none().whitespace_normal().text_size(11).line_height("14px").text_color(t.muted).child(note),
-    ];
+    const noted = (note) => div().px(8).py(6).flex_none().whitespace_normal().text_size(11).line_height("14px").text_color(t.muted).child(note);
     // The number is what you answer with, so it takes the mark's place.
     const number = (r) => div().text_size(11).text_color(t.muted).child(r.id);
-    // In line with the titles, so it reads as part of the section.
-    const groupName = (name) => div().pl(32).pt(6).pb(2).flex_none().text_size(11).font_medium().text_color(t.muted).child(name);
-    // Each Desk's rows sit under its own id, since two Desks can both have an item 1. They fold together.
     const live = findDesks(terminals());
     // A new Desk can open in the terminal of one that closed, and must not start with its list.
     for (const key of this.asked.keys()) {
@@ -231,21 +224,19 @@ export default class Topiary extends View {
       this.asked.delete(key);
       this.desks.delete(key);
     }
-    const desks = live.map(({ machine, terminal }, _i, all) => {
-      const label = all.length > 1 ? `Desk on ${machine ?? "this computer"}` : "Desk";
-      const { rows, note } = deskRows({ terminal }, this.desks.get(`${machine}/${terminal}`), Date.now());
-      return v_flex().id(`tp-desk-${machine}/${terminal}`).flex_none()
-        .children(note ? noted(label, note) : [
-          foldHeader("desk", label, rows.length, t.foreground),
-          ...(this.folded.desk ? [] : rows.flatMap((r, i) => [
-            ...(r.group && r.group !== rows[i - 1]?.group ? [groupName(r.group)] : []),
-            row("desk", r, number(r)),
-          ])),
-        ]);
+    const desks = live.map(({ machine, terminal }) => {
+      const key = `${machine}/${terminal}`;
+      return { key, machine, ...deskRows({ terminal }, this.desks.get(key), Date.now()) };
     });
+    // Each Desk's rows sit under its own id, since two Desks can both have an item 1.
+    const deskList = () => !desks.length ? [noted("No Desk is open")] : desks.map((d) => v_flex().id(`tp-desk-${d.key}`).flex_none()
+      .when(desks.length > 1, (el) => el.child(noted(`Desk on ${d.machine ?? "this computer"}`)))
+      .children(d.note ? [noted(d.note)] : d.rows.flatMap((r, i) => [
+        ...(r.group && r.group !== d.rows[i - 1]?.group ? [header(r.group, d.rows.filter((o) => o.group === r.group).length, t.foreground)] : []),
+        row("desk", r, number(r)),
+      ])));
 
-    const list = [
-      ...desks,
+    const cardList = () => [
       header("Running", running.length, t.working),
       ...running.map((r) => row("running", r, grow(r))),
       ...section("waiting", "Needs you", waiting, t.blocked, mark),
@@ -255,17 +246,38 @@ export default class Topiary extends View {
         ...section("dependencies", "Waiting on dependencies", ready.blocked.length ? ready.blocked : null, t.muted, laneMark),
       ] : []),
       ...section("triage", "Triage", triage, t.foreground, laneMark),
-      // The heading turns red with a broken loop, so folding the section can't hide one.
-      ...(loops?.note ? noted("Loops", loops.note) : section("loops", "Loops", loops?.rows, loops?.rows.some((r) => r.tone === "wrong") ? t.blocked : t.foreground, loopMark)),
     ];
 
-    const status = this.error
+    const loopList = () => loops ? [...(loops.note ? [noted(loops.note)] : []), ...loops.rows.map((r) => row("loops", r, loopMark(r)))]
+      : this.view && !this.error ? [noted("Topiary's server lists no loops")] : [];
+
+    // Every tab shows its name and a count of what waits for you there, or ! when Topiary or its loops can't be
+    // read, so a closed tab can't hide a broken loop or a lost connection.
+    const tabButton = (id, name, count, color) => h_flex().id(`tp-tab-${id}`).h(28).px(9).gap(5).flex_none().items_center().rounded(8)
+      .cursor_pointer().text_size(12).font_medium()
+      .when(id === this.tab, (el) => el.bg(t.selected).text_color(t.foreground))
+      .when(id !== this.tab, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
+      .on_click((_e, cx) => {
+        localStorage.setItem("tab", this.tab = id);
+        cx.notify();
+      })
+      .child(name)
+      .when(Boolean(count), (el) => el.child(div().text_size(11).text_color(color).child(String(count))));
+    const tabs = h_flex().h(36).px(8).gap(2).flex_none().items_center().children([
+      tabButton("desk", "Desk", desks.reduce((n, d) => n + d.rows.length, 0), t.muted),
+      tabButton("topiary", "Topiary", this.error ? "!" : waiting.length, t.blocked),
+      tabButton("loops", "Loops", this.error ? "!" : loops?.badge, t.blocked),
+    ]);
+    const list = { desk: deskList, topiary: cardList, loops: loopList }[this.tab]();
+
+    const status = this.tab === "desk" ? null : this.error
       ? `Can't reach Topiary: ${this.error}`
-      : !this.view ? "Loading…" : queued ? `${queued} queued to start without you` : null;
+      : !this.view ? "Loading…" : queued && this.tab === "topiary" ? `${queued} queued to start without you` : null;
 
     return v_flex()
-      .size_full().min_h(0).font_family(FONT).bg(t.chrome).border_t(1).border_color(t.border).text_size(13)
-      .child(v_flex().id("tp-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().children(list))
+      .size_full().min_h(0).font_family(FONT).bg(t.chrome).text_size(13)
+      .child(tabs)
+      .child(v_flex().id(`tp-list-${this.tab}`).border_t(1).border_color(t.border).flex_1().min_h(0).px(8).overflow_y_scrollbar().children(list))
       .when(Boolean(status), (el) => el.child(div().px(16).py(6).flex_none().truncate().text_size(11)
         .text_color(this.error ? t.blocked : t.dim).child(status)));
   }

@@ -30,12 +30,10 @@ test("adds the garden's blocks to Herdr's main layout and follows its next versi
   const out = JSON.parse(readFileSync(join(home, "layouts/mine.json"), "utf8"));
   assert.deepEqual(ids(out), [
     "root", "sidebar", "sidebar-lists", "petdex-pet", "sidebar-footer",
-    "work", "tabs", "work-bottom", "tab-names", "blocked-badge", "right-sidebar", "right-sidebar-tabs", "right-sidebar-body", "topiary", "pull-requests",
+    "work", "tabs", "work-bottom", "tab-names", "blocked-badge", "right-sidebar",
   ]);
   const find = (node, id) => ids(node).includes(id) && (node.id === id ? node : node.children.map((c) => find(c, id)).find(Boolean));
-  const tabs = find(out, "right-sidebar-tabs").content.props;
-  assert.deepEqual(tabs.panels.map((p) => p.id), find(out, "right-sidebar-body").children.map((c) => c.id));
-  assert.equal(tabs.stack, "right-sidebar-body");
+  assert.equal(find(out, "right-sidebar").content.mod, "topiary");
   assert.equal(out.title, "Garden");
   assert.equal(out.cloned_from.name, "main");
 

@@ -136,7 +136,10 @@ export function rows(view, now, here = new Set()) {
 // The Loops section, or null when Topiary's server lists none. Topiary judges the loops (server/loops.ts there).
 export function loopRows(view) {
   if (!view?.loops) return null;
+  const { note, rows } = view.loops;
   return {
+    // For the tab: how many need you, or ! when the server couldn't read them. These two notes are its healthy ones.
+    badge: note && !["Checking…", "No loops."].includes(note) ? "!" : rows.filter((l) => l.tone !== "quiet").length,
     note: view.loops.note,
     rows: view.loops.rows.map((l) => ({
       id: l.name,

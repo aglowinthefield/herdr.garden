@@ -113,7 +113,14 @@ test("loops come as Topiary judged them, and none without its list", () => {
   assert.equal(loopRows(null), null);
   assert.equal(loopRows({ active: [] }), null);
   const loops = { note: "", rows: [{ name: "tidy", kind: "running", tone: "quiet", state: "Mail: running for 4m", also: "2 waiting for you", detail: ["Finished 8h ago", "Mail: running for 4m", "2 waiting for you"] }] };
-  assert.deepEqual(loopRows({ loops }), { note: "", rows: [
+  assert.deepEqual(loopRows({ loops }), { badge: 0, note: "", rows: [
     { id: "tidy", title: "tidy", repo: "Mail: running for 4m · 2 waiting for you", kind: "running", tone: "quiet", running: true, tip: "tidy\nFinished 8h ago\nMail: running for 4m\n2 waiting for you" },
   ] });
+});
+
+test("a tab counts the loops that broke or wait for answers, and marks only a failed read", () => {
+  const badge = (note, ...tones) => loopRows({ loops: { note, rows: tones.map((tone, i) => ({ name: `l${i}`, kind: "ok", tone, state: "", also: "", detail: [] })) } }).badge;
+  assert.equal(badge("", "wrong", "you", "quiet"), 2);
+  for (const note of ["", "Checking…", "No loops."]) assert.equal(badge(note), 0);
+  assert.equal(badge("The loops command timed out"), "!");
 });
