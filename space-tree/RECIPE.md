@@ -6,7 +6,8 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 
 ## What you see
 
-- The sidebar's spaces block, in place of Herdr's separate spaces and agents lists. Everything Herdr's spaces list shows stays: the search row, machine groups, space colors or letters, git branch and ahead/behind tails, and drag to reorder.
+- The sidebar's spaces block, in place of Herdr's separate spaces and agents lists. Everything Herdr's spaces list shows stays: machine groups, space colors or letters, git branch and ahead/behind tails, and drag to reorder.
+- Herdr's **Search or run** field is gone, in a window and in fullscreen. The strip above the list holds only the fold button. The command palette still opens with its shortcut (`cmd-shift-p` on macOS).
 - The heading reads `Spaces`, then `N needs you` (one) or `N need you` (more) in the theme's `blocked` color when any agent is blocked. Beside **+**, a 26 px button with a chevrons icon collapses every space that has several agents, or expands them all once none is open; its tooltip says Collapse all or Expand all.
 - A space with one agent is one row: the space's color mark, the agent's title, the space's name in `dim`, the time and the status mark. When the title matches the space's name, or the agent has no title, the row shows the space's name once and the repo and branch take the `dim` spot. Otherwise the repo and branch are in the `dim` text's tooltip. The row leaves out the program's icon.
 - A space with several agents is a heading in 11.5 px medium text, and ends its row with an 11 px chevron (down when open, right when folded). Folded, a status glyph sits before it when one of its agents is blocked or done.
@@ -26,7 +27,7 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 
 ## Built from
 
-- Layout: the spaces block's content becomes `{ "mod": "space-tree", "props": { "part": "tree" } }`, and the agents block is removed from the sidebar lists. For the badge option, add it to the layout's `options`:
+- Layout: the sidebar-top block's content becomes `{ "mod": "space-tree", "props": { "part": "top" } }`. The spaces block's content becomes `{ "mod": "space-tree", "props": { "part": "tree" } }`, and the agents block is removed from the sidebar lists. For the badge option, add it to the layout's `options`:
   ```json
   "needs_you": {
     "kind": "choice", "label": "Needs you", "description": "How the space tree marks an agent that needs you.", "default": "full",
@@ -34,7 +35,7 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
   }
   ```
 - `mods/space-tree/` is Herdr 0.1.21's sidebar mod (`sheet-side`) with `agents.js`, `main.js` and `spaces.js` changed; `menus.js` and `sidebar.js` are unchanged. `NOTICE` and `LICENSE` (Apache 2.0) cover the copy.
-  - `main.js`: the `tree` part builds both the space list and the agent list, asks the agent list for rows keyed by space, and draws the heading with the count and the fold-all button.
+  - `main.js`: the search field isn't drawn. The `tree` part builds both the space list and the agent list, asks the agent list for rows keyed by space, and draws the heading with the count and the fold-all button.
   - `agents.js`: `rows(t, rail, bySpace)` returns a Map from space id to `{ solo, rows, lit }`, with no headers or pins. `solo` is what a one-agent space's row shows of its agent, `rows` go under the space's row, and `lit` says one of them has the fill. `mark()` reads `layoutOptions().needs_you`. `liveAgents()` is `agents()` with each status raised by its terminal's working or blocked records, and `spaceStatus(space)` is the most urgent of a space's live agents. Rows and `main.js`'s heading counts read `liveAgents()`.
   - `spaces.js`: each space row takes its only agent's title, time and mark, or its agents' rows under it and the fold chevron; folds live in the mod's `localStorage` as `tree.folded`. The folded glyph and the rail glyph use `spaceStatus`.
   - `chevrons-down-up.svg` and `chevrons-up-down.svg` for the fold-all button. Other icons come from the shipped `workspace-chrome` mod.
@@ -50,6 +51,7 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 
 ## Done when
 
+- The sidebar has no search field, in a window or in fullscreen.
 - With two agents in one space, the sidebar shows the space once, with both agents under it, and no separate Agents list.
 - An agent turning blocked shows the Needs you pill on its row and `1 needs you` in the heading.
 - A pi agent that finished its turn with a background subagent still running shows the working ring, and goes back to done or idle when the run finishes.

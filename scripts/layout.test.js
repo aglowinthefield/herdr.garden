@@ -58,7 +58,8 @@ test("with space-tree installed, the spaces block shows the tree, the agents blo
   mkdirSync(join(home, "mods/space-tree"), { recursive: true });
   writeFileSync(join(home, "mods/space-tree/mod.json"), "{}");
   const layout = main();
-  layout.children[0].children[0].children = [
+  layout.children[0].children.unshift({ id: "sidebar-top", type: "block", content: { mod: "sheet-side", props: { part: "top" } } });
+  layout.children[0].children[1].children = [
     { id: "spaces", type: "block", content: { mod: "sheet-side", props: { part: "spaces" } } },
     { id: "agents", type: "block", content: { mod: "sheet-side", props: { part: "agents" } } },
   ];
@@ -69,7 +70,8 @@ test("with space-tree installed, the spaces block shows the tree, the agents blo
   const out = JSON.parse(readFileSync(join(home, "layouts/mine.json"), "utf8"));
   assert.deepEqual(Object.keys(out.options), ["helpers", "needs_you"]);
   assert.deepEqual(out.options.needs_you.choices.map((c) => c.label), ["Needs you", "!"]);
-  const lists = out.children[0].children[0];
+  assert.deepEqual(out.children[0].children[0].content, { mod: "space-tree", props: { part: "top" } });
+  const lists = out.children[0].children[1];
   assert.deepEqual(lists.children, [{ id: "spaces", type: "block", content: { mod: "space-tree", props: { part: "tree" } } }]);
 });
 

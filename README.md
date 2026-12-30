@@ -167,7 +167,7 @@ The installer builds a separate copy from the tab bar in your installed Herdr ap
 
 ## Space tree
 
-Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, then its work. A space with one agent is a single row: the agent's title, with the space's name beside it in grey. A space with several agents is a heading with the agents under it. The heading counts the agents that need you. A pi agent whose background subagents are still running shows as working, or as needing you when one of them asks a question. A space with several agents folds them with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished. The button beside **+** collapses or expands them all. To mark an agent that needs you with **!** instead of **Needs you**, set Needs you to **!** under Settings → Look → Layout.
+Herdr's sidebar lists spaces, then agents grouped by space, so every space with an agent is named twice. Space tree makes it one list: each machine, then its work. A space with one agent is a single row: the agent's title, with the space's name beside it in grey. A space with several agents is a heading with the agents under it. The heading counts the agents that need you. A pi agent whose background subagents are still running shows as working, or as needing you when one of them asks a question. A space with several agents folds them with the chevron at the end of its row, and while folded, a dot there says one of them needs you or has finished. The button beside **+** collapses or expands them all. Herdr's **Search or run** field is left out, since its shortcut (`cmd-shift-p` on macOS) opens the same palette. To mark an agent that needs you with **!** instead of **Needs you**, set Needs you to **!** under Settings → Look → Layout.
 
 <img src="space-tree/preview.png" width="600" alt="The space tree with the Needs you badge and with the short ! badge">
 
@@ -176,7 +176,7 @@ Herdr's sidebar lists spaces, then agents grouped by space, so every space with 
 ./install.sh layout garden
 ```
 
-Like [Tab plus](#tab-plus), the installer builds its copy from the sidebar in your installed Herdr app, so run both commands again after a Herdr update, or let [autosync](#layout) do it. If the patch no longer fits, it leaves your last installed copy in place. To edit a layout by hand instead, set the spaces block's content to `{ "mod": "space-tree", "props": { "part": "tree" } }` and remove the agents block. To undo, run `./install.sh layout garden` after deleting `mods/space-tree` from Herdr's folder.
+Like [Tab plus](#tab-plus), the installer builds its copy from the sidebar in your installed Herdr app, so run both commands again after a Herdr update, or let [autosync](#layout) do it. If the patch no longer fits, it leaves your last installed copy in place. To edit a layout by hand instead, set the sidebar-top block's content to `{ "mod": "space-tree", "props": { "part": "top" } }`, set the spaces block's content to `{ "mod": "space-tree", "props": { "part": "tree" } }` and remove the agents block. To undo, run `./install.sh layout garden` after deleting `mods/space-tree` from Herdr's folder.
 
 It's also in the [Herdr gallery](https://herdr.dev/mods). To add it from there, tell your agent in Herdr:
 
@@ -221,7 +221,7 @@ Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter.
 
 ## Right sidebar
 
-A column on the right with three tabs: [Desk](#desk), [Topiary](#topiary) and [Loops](#loops). A tab's count is what waits for you there: Desk's open items, cards that need you, or loops that broke or have answers waiting. Topiary and Loops show `!` when they can't be read. The mod is called `topiary`.
+A column on the right with three tabs: [Desk](#desk), [Topiary](#topiary) and [Loops](#loops). The open tab shows its name, and the others show an icon. A tab's count is what waits for you there: Desk's open items, cards that need you, or loops that broke or have answers waiting. Topiary and Loops show `!` when they can't be read. The mod is called `topiary`.
 
 ```sh
 ./install.sh topiary

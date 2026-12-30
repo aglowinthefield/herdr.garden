@@ -251,9 +251,9 @@ export default class Topiary extends View {
     const loopList = () => loops ? [...(loops.note ? [noted(loops.note)] : []), ...loops.rows.map((r) => row("loops", r, loopMark(r)))]
       : this.view && !this.error ? [noted("Topiary's server lists no loops")] : [];
 
-    // Every tab shows its name and a count of what waits for you there, or ! when Topiary or its loops can't be
+    // Every tab shows an icon, the open one its name too, and a count of what waits for you there, or ! when Topiary or its loops can't be
     // read, so a closed tab can't hide a broken loop or a lost connection.
-    const tabButton = (id, name, count, color) => h_flex().id(`tp-tab-${id}`).h(28).px(9).gap(5).flex_none().items_center().rounded(8)
+    const tabButton = (id, name, icon, count, color) => h_flex().id(`tp-tab-${id}`).h(28).px(9).gap(5).flex_none().items_center().rounded(8)
       .cursor_pointer().text_size(12).font_medium()
       .when(id === this.tab, (el) => el.bg(t.selected).text_color(t.foreground))
       .when(id !== this.tab, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
@@ -261,12 +261,14 @@ export default class Topiary extends View {
         localStorage.setItem("tab", this.tab = id);
         cx.notify();
       })
-      .child(name)
+      .child(svg(`mods/topiary/${icon}.svg`).size(14).flex_none().text_color(id === this.tab ? t.foreground : t.muted))
+      .when(id === this.tab, (el) => el.child(name))
+      .when(id !== this.tab, (el) => el.tooltip(name))
       .when(Boolean(count), (el) => el.child(div().text_size(11).text_color(color).child(String(count))));
     const tabs = h_flex().h(36).px(8).gap(2).flex_none().items_center().children([
-      tabButton("desk", "Desk", desks.reduce((n, d) => n + d.rows.length, 0), t.muted),
-      tabButton("topiary", "Topiary", this.error ? "!" : waiting.length, t.blocked),
-      tabButton("loops", "Loops", this.error ? "!" : loops?.badge, t.blocked),
+      tabButton("desk", "Desk", "inbox", desks.reduce((n, d) => n + d.rows.length, 0), t.muted),
+      tabButton("topiary", "Topiary", "sprout", this.error ? "!" : waiting.length, t.blocked),
+      tabButton("loops", "Loops", "repeat", this.error ? "!" : loops?.badge, t.blocked),
     ]);
     const list = { desk: deskList, topiary: cardList, loops: loopList }[this.tab]();
 

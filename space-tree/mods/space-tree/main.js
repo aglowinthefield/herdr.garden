@@ -49,10 +49,9 @@ export default class SheetSide extends View {
       return hasLights && window()?.titlebar === "none" ? rail : rail.pt(11).items_center().child(toggle);
     }
 
-    // The window buttons take this row's left side, so the search field sits under them.
     // pt(11): the row's middle meets the tab labels' (46 - 35/2), one line across the top.
-    if (hasLights) return h_flex().size_full().pt(11).pr(8).items_center().justify_end().child(toggle);
-    return h_flex().size_full().pt(11).pl(10).pr(8).gap(3).items_center().child(this.search(t, mac, width)).child(toggle);
+    // The garden leaves out Herdr's search field: its shortcut opens the same palette.
+    return h_flex().size_full().pt(11).pr(8).items_center().justify_end().child(toggle);
   }
 
   // "Agents 12": the window has no status row to count them. Grouped by space, no
@@ -124,7 +123,6 @@ export default class SheetSide extends View {
   }
 
   spaceList(t, narrow, mac, width) {
-    const searchRow = mac && !narrow && !window()?.fullscreen;
     const allSpaces = spaces();
     const tree = this.part === "tree";
     this.spaces.agentRows = tree && !narrow ? this.agents.rows(t, false, true) : null;
@@ -140,7 +138,6 @@ export default class SheetSide extends View {
       .on_window_mouse_move((e, cx) => {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
-      .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
       .child(this.heading(t, narrow ? "" : tree ? this.treeTitle(t) : "Spaces").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
         .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))

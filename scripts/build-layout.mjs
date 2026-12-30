@@ -27,12 +27,13 @@ export function buildLayout(main, version, { spaceTree = false } = {}) {
   sidebar.splice(sidebar.findIndex((c) => c.id === "sidebar-footer"), 0, block("petdex-pet", "petdex-pet", 132));
 
   const root = need("root").children;
-  // Narrower than 240, the last tab's count is cut off.
   root.splice(root.findIndex((c) => c.id === "work") + 1, 0, {
     id: "right-sidebar", type: "block", content: { mod: "topiary" }, size: { px: 279 }, min: 240, max: 480, background: "chrome",
   });
 
   if (spaceTree) {
+    // The space tree draws the top strip too, without Herdr's search field.
+    need("sidebar-top").content = { mod: "space-tree", props: { part: "top" } };
     need("spaces").content = { mod: "space-tree", props: { part: "tree" } };
     const lists = need("sidebar-lists");
     need("agents");
