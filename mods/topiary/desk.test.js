@@ -19,10 +19,13 @@ test("a live Desk is found by its session name, on any machine", () => {
   assert.deepEqual(findDesks(terminals), [desk, { machine: null, terminal: "t2" }]);
 });
 
-test("each open item shows its number, its title and what it asks", () => {
+test("each open item shows its number, its title and an icon for what it asks, named in the tooltip", () => {
   const { rows, note } = deskRows(desk, read(list()), now);
   assert.equal(note, null);
-  assert.deepEqual(rows.map((r) => [r.id, r.title, r.repo]), [["1a", "Keep both export formats?", "Decision"], ["4", "Try the kiosk build", "To do"]]);
+  assert.deepEqual(rows.map((r) => [r.id, r.title, r.icon, r.tip.split("\n")[1].split(" · ")[0]]), [
+    ["1a", "Keep both export formats?", "mods/topiary/circle-question-mark.svg", "Decision"],
+    ["4", "Try the kiosk build", "mods/workspace-chrome/square.svg", "To do"],
+  ]);
 });
 
 test("items sort by number, then letter, whatever order Desk wrote them in", () => {

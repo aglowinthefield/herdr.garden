@@ -9,7 +9,10 @@ const STALE_MS = 12 * 3600000;
 const READ_MS = 60000;
 // How far ahead another machine's clock may run. A list from further in the future would never get old.
 const SKEW_MS = 5 * 60000;
-const KINDS = new Map([["decision", "Decision"], ["do", "To do"]]);
+const KINDS = new Map([
+  ["decision", { name: "Decision", icon: "mods/topiary/circle-question-mark.svg" }],
+  ["do", { name: "To do", icon: "mods/workspace-chrome/square.svg" }],
+]);
 // In the order they show. A list from before priorities has none, and shows without groups.
 const PRIORITIES = [undefined, "now", "next", "whenever"];
 const GROUPS = [undefined, "Now", "Next", "Whenever"];
@@ -48,8 +51,8 @@ export function deskRows(desk, read, now) {
       id: i.id,
       group: GROUPS[rank(i)],
       title: i.title,
-      repo: KINDS.get(i.kind),
-      tip: [`${i.id}. ${i.title}`, `${KINDS.get(i.kind)} · list written ${when(list.written, now)}`].join("\n"),
+      icon: KINDS.get(i.kind).icon,
+      tip: [`${i.id}. ${i.title}`, `${KINDS.get(i.kind).name} · list written ${when(list.written, now)}`].join("\n"),
     })),
   };
 }

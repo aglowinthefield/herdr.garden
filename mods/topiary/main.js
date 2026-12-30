@@ -153,7 +153,7 @@ export default class Topiary extends View {
       .child(div().text_color(color).child(label))
       .child(div().text_color(t.muted).child(String(count)));
 
-    // The title can use two full-width lines, or all it needs in Desk's list, where it can end in a deadline. The repo sits below; the tooltip keeps the full title and status.
+    // The title can use two full-width lines, or all it needs in Desk's list, where it can end in a deadline. The repo sits below, except in Desk's list, where an icon at the end says what the item asks; the tooltip keeps the full title and status.
     const row = (section, r, mark) => h_flex()
       .id(`tp-${section}-${r.id}`).px(8).py(4).gap(8).flex_none().items_start().rounded(8)
       .when(Boolean(r.board), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => this.open(r)))
@@ -162,7 +162,8 @@ export default class Topiary extends View {
       .child(v_flex().flex_1().min_w(0)
         .child(div().w_full().line_height("16px").whitespace_normal().when(section !== "desk", (el) => el.max_h(32).overflow_hidden())
           .text_color(t.foreground).child(displayTitle(r.title)))
-        .child(div().truncate().text_size(11).line_height("12px").text_color(t.muted).child(r.repo)));
+        .when(Boolean(r.repo), (el) => el.child(div().truncate().text_size(11).line_height("12px").text_color(t.muted).child(r.repo))))
+      .when(Boolean(r.icon), (el) => el.child(div().h(16).flex_none().flex().items_center().child(svg(r.icon).size(12).text_color(t.muted))));
 
     // Topiary's grow mark, drawn by scripts/build-grow.mjs, in the palette that suits the sidebar.
     // A GROW.size window onto the sheet, scaled down so one art pixel is one layout pixel.
