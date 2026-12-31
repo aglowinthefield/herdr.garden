@@ -3,8 +3,8 @@
 // The CLI owns the server address (TOPIARY_URL) and the rules for what counts; this mod only draws them.
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { checking, exec, home, nextCommand, notify, panes, spaces, terminals, theme, window } from "herdr";
-import { deskRows, FILE, findDesks } from "./desk.js";
+import { checking, exec, home, nextCommand, notify, panes, readTextFile, spaces, terminals, theme, window } from "herdr";
+import { deskRows, findDesks, listPath } from "./desk.js";
 import { GROW } from "./grow.js";
 import { arrivals, displayTitle, loopRows, rows, spaceRepos } from "./running.js";
 
@@ -106,10 +106,9 @@ export default class Topiary extends View {
       cx.spawn(async (cx) => {
         let read;
         try {
-          const r = await exec("head", ["-c", "65536", FILE], { on: machine, cwd: machine ? undefined : home(), timeout: POLL_MS - 1000 });
-          read = r.code === 0 ? { text: r.stdout } : { error: r.stderr.trim().split("\n").at(-1) || `head exited ${r.code}` };
+          read = { text: await readTextFile(listPath(machine, home()), { on: machine }) };
         } catch (e) {
-          read = { error: String(e?.message ?? e).replace(/^`herdr\.exec`: /, "") };
+          read = { error: String(e?.message ?? e).replace(/^`herdr\.readTextFile`: /, "") };
         }
         // A read held up by sleep can end after a newer one started, or after its Desk closed.
         if (this.asked.get(key) !== at) return;

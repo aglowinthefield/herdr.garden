@@ -1,8 +1,10 @@
-// The Desk section: what waits for you, as the pi session named Desk last wrote it to FILE on its own machine.
+// The Desk section: what waits for you, as the pi session named Desk last wrote it on its own machine.
 import { age, when } from "./running.js";
 
 // In the home folder. { terminal, written, items: [{ id, kind: "decision" | "do", priority?: "now" | "next" | "whenever", title }] }
-export const FILE = ".local/state/desk/items.json";
+const FILE = ".local/state/desk/items.json";
+// Herdr starts a relative path in the home folder on another machine. Here, the path names it.
+export const listPath = (machine, home) => machine ? FILE : `${home}/${FILE}`;
 // A Desk lasts one sitting, so a list older than this has been forgotten.
 const STALE_MS = 12 * 3600000;
 // A read older than this says nothing about now, such as after the Mac slept.
@@ -27,13 +29,14 @@ export const findDesks = (terminals) => terminals
     ? { machine: address.split("/")[0], terminal: address.split("/")[1] }
     : { machine: null, terminal: address });
 
-// `read` is the last read: when it started (`at`), and the file's `text` or an `error`. Rows appear only for a list this
-// Desk wrote lately; otherwise `note` says why there are none, so an old list never passes for the current one.
+// `read` is the last read: when it started (`at`), and the file's `text` (null when there is no file) or an `error`.
+// Rows appear only for a list this Desk wrote lately; otherwise `note` says why there are none, so an old list never passes
+// for the current one.
 export function deskRows(desk, read, now) {
   const none = (note) => ({ rows: [], note });
   if (!read || now - read.at > READ_MS) return none("Checking…");
-  if (/No such file/.test(read.error)) return none("Desk hasn't written its list yet");
   if (read.error) return none(`Can't read Desk's list: ${read.error}`);
+  if (read.text === null) return none("Desk hasn't written its list yet");
   let list;
   try { list = JSON.parse(read.text); } catch {}
   if (!Array.isArray(list?.items) || typeof list.written !== "string" || !list.items.every(isItem)

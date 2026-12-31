@@ -244,7 +244,7 @@ On Windows and Linux, Ctrl+Alt is AltGr on many keyboards, so use another chord:
 
 ### Desk
 
-What a [pi](https://pi.dev) session named `Desk` says is waiting for you, in groups by priority: each item's number, its title, and an icon: a question mark for a decision, an empty box for something to do. Herdr finds the session on any of your machines by the title pi gives its terminal, and reads `~/.local/state/desk/items.json` there with `head` every 10 seconds while the window is visible, so the session has to keep that file current:
+What a [pi](https://pi.dev) session named `Desk` says is waiting for you, in groups by priority: each item's number, its title, and an icon: a question mark for a decision, an empty box for something to do. Herdr finds the session on any of your machines by the title pi gives its terminal, and reads `~/.local/state/desk/items.json` there every 10 seconds while the window is visible, so the session has to keep that file current:
 
 ```json
 { "terminal": "t9", "written": "2026-12-02T20:50:00Z", "items": [{ "id": "1a", "kind": "decision", "priority": "now", "title": "Keep both export formats?" }] }

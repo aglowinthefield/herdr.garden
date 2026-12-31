@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deskRows, findDesks } from "./desk.js";
+import { deskRows, findDesks, listPath } from "./desk.js";
 
 const now = Date.parse("2026-12-02T21:00:00Z");
 const desk = { machine: "attic", terminal: "t9" };
@@ -17,6 +17,11 @@ test("a live Desk is found by its session name, on any machine", () => {
     { address: "t5", state: "finished", title: "π - Desk - shop" }, { address: "t6", state: "live", title: null },
   ];
   assert.deepEqual(findDesks(terminals), [desk, { machine: null, terminal: "t2" }]);
+});
+
+test("the list is read from the home folder, here and on another machine", () => {
+  assert.equal(listPath(null, "C:\\Users\\sam"), "C:\\Users\\sam/.local/state/desk/items.json");
+  assert.equal(listPath("attic", "C:\\Users\\sam"), ".local/state/desk/items.json");
 });
 
 test("each open item shows its number, its title and an icon for what it asks, named in the tooltip", () => {
@@ -60,7 +65,7 @@ test("a list that isn't current shows why and no rows", () => {
     [read(list(), now - 5 * 60000), /Checking/],
     [null, /Checking/],
     [{ at: now, error: "attic is unreachable" }, /Can't read Desk's list: attic is unreachable/],
-    [{ at: now, error: "head: .local/state/desk/items.json: No such file or directory" }, /hasn't written its list yet/],
+    [{ at: now, text: null }, /hasn't written its list yet/],
     [read("{"), /right form/],
     [read({ terminal: "t9" }), /right form/],
     [read(list({ items: [null] })), /right form/],
