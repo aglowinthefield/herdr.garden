@@ -221,7 +221,7 @@ Drag the **Size** slider or type a height from 32 to 256 pixels and press Enter.
 
 ## Right sidebar
 
-A column on the right with three tabs: [Desk](#desk), [Topiary](#topiary) and [Loops](#loops). The open tab shows its name, and the others show an icon. A tab's count is what waits for you there: Desk's open items, cards that need you, or loops that broke or have answers waiting. Topiary and Loops show `!` when they can't be read. The mod is called `topiary`.
+A column on the right with three tabs: [Desk](#desk), [Topiary](#topiary) and [Loops](#loops). On Windows and Linux it sits under the tab bar, which holds the window buttons. The open tab shows its name, and the others show an icon. A tab's count is what waits for you there: Desk's open items, cards that need you, or loops that broke or have answers waiting. Topiary and Loops show `!` when they can't be read. The mod is called `topiary`.
 
 ```sh
 ./install.sh topiary

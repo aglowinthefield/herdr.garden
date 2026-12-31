@@ -2,8 +2,8 @@
 // the Petdex pet above the sidebar footer, the right sidebar (the topiary mod), and the 0 px
 // blocks for tab-names and blocked-badge. With space-tree installed, the spaces block shows
 // each space's agents under it, the agents block goes, and a Needs you option can shorten that
-// badge to !. Run again after a Herdr update
-// to follow upstream.
+// badge to !. Off macOS the right sidebar sits under the tab bar, not beside it. Run again after
+// a Herdr update to follow upstream.
 //   node scripts/build-layout.mjs <home> <name>
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const find = (node, id) => {
   }
 };
 
-export function buildLayout(main, version, { spaceTree = false } = {}) {
+export function buildLayout(main, version, { spaceTree = false, platform = process.platform } = {}) {
   const layout = structuredClone(main);
   const need = (id) => find(layout, id) ?? (() => { throw new Error(`Herdr's main layout has no "${id}" block; its structure changed`); })();
   const block = (id, mod, size) => ({ id, type: "block", content: { mod }, size: { px: size } });
@@ -26,10 +26,18 @@ export function buildLayout(main, version, { spaceTree = false } = {}) {
   const sidebar = need("sidebar").children;
   sidebar.splice(sidebar.findIndex((c) => c.id === "sidebar-footer"), 0, block("petdex-pet", "petdex-pet", 132));
 
-  const root = need("root").children;
-  root.splice(root.findIndex((c) => c.id === "work") + 1, 0, {
+  const right = {
     id: "right-sidebar", type: "block", content: { mod: "topiary" }, size: { px: 279 }, min: 240, max: 480, background: "chrome",
-  });
+  };
+  if (platform === "darwin") {
+    const root = need("root").children;
+    root.splice(root.indexOf(need("work")) + 1, 0, right);
+  } else {
+    // The tab bar draws the window buttons at its end and moves the window, so it keeps the top right corner.
+    // work-body can't be resized, so the sidebar gets a row of its own around it.
+    const work = need("work").children, body = need("work-body");
+    work[work.indexOf(body)] = { id: "work-row", type: "row", children: [body, right] };
+  }
 
   if (spaceTree) {
     // The space tree draws the top strip too, without Herdr's search field.
